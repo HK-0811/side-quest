@@ -27,11 +27,11 @@ export function FeedFilters({
   activeSort,
 }: FeedFiltersProps) {
   return (
-    <section className="border-4 border-black bg-[#151a3d] p-5 text-white shadow-[6px_6px_0_0_#020817]">
+    <section className="cabinet-panel p-5 text-[var(--text)]">
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-            Sort Broadcast
+          <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+            Sort
           </p>
           <div className="flex flex-wrap gap-3">
             {feedSortModes.map((sort) => {
@@ -41,10 +41,10 @@ export function FeedFilters({
                 <Link
                   key={sort}
                   href={buildFeedHref(activeCategory, sort)}
-                  className={`border-2 px-4 py-2 text-sm font-black uppercase tracking-[0.18em] transition-transform hover:-translate-y-0.5 ${
+                  className={`border-[3px] px-4 py-2 text-sm font-display uppercase tracking-[0.18em] transition-transform hover:-translate-y-0.5 ${
                     isActive
-                      ? "border-[#00f5d4] bg-[#082f37] text-[#e4fffb]"
-                      : "border-[#34418b] bg-[#1b2150] text-[#d3dbff]"
+                      ? "border-black bg-[var(--accent-red)] text-white shadow-[4px_4px_0_0_#000]"
+                      : "border-black bg-[var(--surface-2)] text-[var(--text)]"
                   }`}
                 >
                   {sortMeta[sort].label}
@@ -52,12 +52,12 @@ export function FeedFilters({
               );
             })}
           </div>
-          <p className="text-sm text-[#c0cbff]">{sortMeta[activeSort].hint}</p>
+          <p className="text-[1rem] leading-7 text-[var(--text-muted)]">{sortMeta[activeSort].hint}</p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-            Zone Filter
+          <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+            Category
           </p>
           <div className="flex flex-wrap gap-3">
             {feedCategories.map((category) => {
@@ -68,7 +68,7 @@ export function FeedFilters({
                 <Link
                   key={category}
                   href={buildFeedHref(category, activeSort)}
-                  className={`border-2 px-4 py-2 text-sm font-black uppercase tracking-[0.14em] transition-transform hover:-translate-y-0.5 ${meta.className} ${
+                  className={`border-[3px] px-4 py-2 text-sm font-display uppercase tracking-[0.14em] transition-transform hover:-translate-y-0.5 ${meta.className} ${
                     isActive ? "shadow-[4px_4px_0_0_#000000]" : ""
                   }`}
                 >

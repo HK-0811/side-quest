@@ -7,8 +7,9 @@ Gamified life-quest web app. Get random quests, complete them, submit photo proo
 1. **Read `PLAN.md` first** — it has the full architecture, design system, and phased build order.
 2. **Set up Supabase**:
    - Create new project at supabase.com
-   - SQL Editor → run `migrations/001_init.sql`
-   - SQL Editor → run `migrations/002_seed.sql`
+   - SQL Editor → run `001_init.sql`
+   - SQL Editor → run `002_seed.sql`
+   - SQL Editor → run `003_expand_quest_pool.sql`
    - Storage → create new bucket called `quest-evidence` → set Public
    - Copy URL + anon key + service role key into `.env.local`
 3. **Initialize Next.js** as described in PLAN.md Phase 1
@@ -18,8 +19,9 @@ Gamified life-quest web app. Get random quests, complete them, submit photo proo
 ## 📁 Files in This Repo
 
 - `PLAN.md` — Master build plan. Read this first.
-- `migrations/001_init.sql` — Full Postgres schema with triggers, RLS, views
-- `migrations/002_seed.sql` — 50 starter quests across all categories/difficulties
+- `001_init.sql` — Full Postgres schema with triggers, RLS, views
+- `002_seed.sql` — Starter quest seed set
+- `003_expand_quest_pool.sql` — Expands the catalog to 80 approved quests
 - `.env.local.example` — Environment variable template
 
 ## 🎨 Design Language

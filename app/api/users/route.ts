@@ -112,6 +112,54 @@ export async function POST(request: NextRequest) {
     const body = await parseJsonBody(request, createUserSchema);
     const adminClient = createSupabaseAdminClient();
 
+    if (body.id) {
+      const { data: existingUser, error: existingUserError } = await adminClient
+        .from("users")
+        .select("id, handle, emoji")
+        .eq("id", body.id)
+        .maybeSingle();
+
+      if (existingUserError) {
+        throw new ApiRouteError(
+          500,
+          existingUserError.code ?? "USER_LOOKUP_FAILED",
+          existingUserError.message,
+          existingUserError.details,
+        );
+      }
+
+      if (existingUser) {
+        if (existingUser.handle === body.handle && existingUser.emoji === body.emoji) {
+          return jsonResponse(existingUser);
+        }
+
+        const { data: updatedUser, error: updateError } = await adminClient
+          .from("users")
+          .update({
+            handle: body.handle,
+            emoji: body.emoji,
+          })
+          .eq("id", body.id)
+          .select("id, handle, emoji")
+          .single();
+
+        if (updateError) {
+          if (updateError.code === "23505") {
+            throw new ApiRouteError(409, "HANDLE_TAKEN", "That handle is already taken.");
+          }
+
+          throw new ApiRouteError(
+            500,
+            updateError.code ?? "USER_UPDATE_FAILED",
+            updateError.message,
+            updateError.details,
+          );
+        }
+
+        return jsonResponse(updatedUser);
+      }
+    }
+
     const { data, error } = await adminClient
       .from("users")
       .insert({

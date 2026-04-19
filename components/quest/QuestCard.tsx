@@ -1,201 +1,152 @@
 "use client";
 
-import { useState } from "react";
-import { Bookmark, BookmarkCheck, CircleAlert, ShieldCheck, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { CircleAlert, Compass, Dumbbell, Palette, Sparkles, Users, Brain } from "lucide-react";
 
 import type { QuestRecord } from "@/hooks/useRandomQuest";
 
-import { bodyFont, categoryMeta, difficultyMeta, displayFont, pixelButtonClass, pixelPanelClass } from "./questMeta";
+import { bodyFont, displayFont } from "./questMeta";
 
-function InfoBadge({
-  children,
-  className,
+const categoryVisuals = {
+  adventure: { icon: Compass, tile: "bg-[var(--accent-red)] text-white", label: "Adventure" },
+  creative: { icon: Palette, tile: "bg-[var(--accent-yellow)] text-black", label: "Creative" },
+  mental: { icon: Brain, tile: "bg-[var(--accent-blue)] text-white", label: "Mental" },
+  physical: { icon: Dumbbell, tile: "bg-[var(--accent-yellow)] text-black", label: "Physical" },
+  social: { icon: Users, tile: "bg-[var(--surface-4)] text-[var(--text)]", label: "Social" },
+} as const;
+
+function StatusCard({
+  eyebrow,
+  title,
+  description,
+  icon,
 }: {
-  children: React.ReactNode;
-  className: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-2 border-2 px-3 py-2 text-[10px] uppercase tracking-[0.25em] ${className}`}
-      style={{ fontFamily: displayFont }}
-    >
-      {children}
-    </span>
+    <article className="cabinet-panel flex min-h-[34rem] flex-col items-center justify-center p-6 text-center sm:min-h-[38rem]">
+      <div className="grid gap-4">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center border-[4px] border-black bg-[var(--accent-yellow)] shadow-[6px_6px_0_0_#000]">
+          {icon}
+        </div>
+        <p className="font-display text-[0.7rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+          {eyebrow}
+        </p>
+        <h3 className="font-display text-3xl uppercase tracking-[0.08em] text-[var(--text)] sm:text-4xl">
+          {title}
+        </h3>
+        <p
+          className="mx-auto max-w-xl text-[1.1rem] leading-8 text-[var(--text-muted)] sm:text-[1.2rem]"
+          style={{ fontFamily: bodyFont }}
+        >
+          {description}
+        </p>
+      </div>
+    </article>
   );
 }
 
 export function QuestCard({
   quest,
   isLoading,
-  isSaved,
-  onToggleSave,
+  questHref,
   error,
 }: {
   quest: QuestRecord | null;
   isLoading: boolean;
-  isSaved: boolean;
-  onToggleSave: () => void;
+  isSaved?: boolean;
+  questHref: string;
+  onToggleSave?: () => void;
   error: string | null;
 }) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
-
   if (error) {
     return (
-      <article className={`${pixelPanelClass} flex min-h-[32rem] flex-col justify-center p-6`}>
-        <div className="mx-auto max-w-lg text-center">
-          <CircleAlert className="mx-auto h-14 w-14 text-[#FF5A7A]" />
-          <p className="mt-6 text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-            Generator Fault
-          </p>
-          <h3 className="mt-4 text-xl text-white" style={{ fontFamily: displayFont }}>
-            The quest board did not load.
-          </h3>
-          <p className="mt-6 text-[1.25rem] leading-[0.95] text-[#D6DBFF] sm:text-[1.6rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-            {error}
-          </p>
-        </div>
-      </article>
+      <StatusCard
+        eyebrow="Warp Pipe Error"
+        title="Quest Board Jammed"
+        description={error}
+        icon={<CircleAlert className="h-10 w-10" />}
+      />
     );
   }
 
   if (!quest) {
     return (
-      <article className={`${pixelPanelClass} flex min-h-[32rem] flex-col justify-center p-6`}>
-        <div className="mx-auto max-w-xl text-center">
-          <Sparkles className={`mx-auto h-14 w-14 text-[#00E7FF] ${isLoading ? "animate-pulse" : ""}`} />
-          <p className="mt-6 text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-            {isLoading ? "Loading Drop" : "No Match Found"}
-          </p>
-          <h3 className="mt-4 text-xl text-white" style={{ fontFamily: displayFont }}>
-            {isLoading ? "Spinning the arcade wheel..." : "No approved quest matches the active filters."}
-          </h3>
-          <p className="mt-6 text-[1.25rem] leading-[0.95] text-[#D6DBFF] sm:text-[1.6rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-            {isLoading
-              ? "Pulling a fresh challenge from /api/quests/random."
-              : "Try broadening category or difficulty to reopen the pool."}
-          </p>
-        </div>
-      </article>
+      <StatusCard
+        eyebrow={isLoading ? "Loading World" : "No Match"}
+        title={isLoading ? "Rolling A New Quest" : "Nothing Fits Yet"}
+        description={
+          isLoading
+            ? "The cabinet is shuffling through the live quest deck."
+            : "Switch the difficulty and the next card should land."
+        }
+        icon={<Sparkles className={`h-10 w-10 ${isLoading ? "animate-pulse" : ""}`} />}
+      />
     );
   }
 
-  const difficultyStyle = difficultyMeta[quest.difficulty];
-  const categoryStyle = categoryMeta[quest.category];
-  const CategoryIcon = categoryStyle.icon;
+  const visual = categoryVisuals[quest.category];
+  const CategoryIcon = visual.icon;
 
   return (
-    <article className={`${pixelPanelClass} relative overflow-hidden p-6`}>
-      <div className="absolute right-0 top-0 h-28 w-28 translate-x-10 -translate-y-8 border-8 border-[#1E2C72] opacity-50" />
-      <div className="absolute bottom-4 right-4 h-20 w-20 border-4 border-[#102050] opacity-40" />
-
-      <header className="relative z-10 flex flex-wrap items-start justify-between gap-3">
-        <InfoBadge className={difficultyStyle.badgeClass}>
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {difficultyStyle.label}
-        </InfoBadge>
-        <InfoBadge className={categoryStyle.badgeClass}>
-          <CategoryIcon className="h-3.5 w-3.5" />
-          {categoryStyle.label}
-        </InfoBadge>
-      </header>
-
-      <div className="relative z-10 mt-8">
-        <p className="text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-          Approved quest drop
-        </p>
-        <h3 className="mt-4 text-xl leading-relaxed text-white sm:text-2xl md:text-3xl" style={{ fontFamily: displayFont }}>
-          {quest.title}
-        </h3>
-        <p className="mt-6 max-w-2xl text-[1.35rem] leading-[0.95] text-[#E4E8FF] sm:text-[1.8rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-          {quest.description}
-        </p>
+    <article className="cabinet-panel overflow-hidden">
+      <div className="brick-pattern border-b-[4px] border-black px-4 py-5 text-center">
+        <h2 className="font-display text-[1.15rem] uppercase tracking-[0.16em] text-white text-stroke sm:text-[1.4rem]">
+          Current Quest
+        </h2>
       </div>
 
-      <div className="relative z-10 mt-8 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="space-y-4">
-          <div className="border-4 border-[#2D3675] bg-[#0C1330] p-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-                  Reward
-                </p>
-                <p className="mt-3 text-4xl text-[#FFD700]" style={{ fontFamily: displayFont }}>
-                  {quest.xp_reward.toLocaleString()}
-                </p>
-              </div>
-              <p className="text-left text-[1.2rem] leading-[0.95] text-[#D8DEFF] sm:text-right sm:text-[1.55rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-                Banked after the community confirms the run.
-              </p>
-            </div>
-          </div>
-
-          <div className="border-4 border-[#2D3675] bg-[#0C1330] p-4">
-            <button
-              type="button"
-              onClick={() => setDetailsOpen((open) => !open)}
-              className="flex w-full flex-col items-start gap-4 text-left sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-                  Rules & Proof
-                </p>
-                <p className="mt-3 text-[1.2rem] leading-[0.95] text-[#D8DEFF] sm:text-[1.55rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-                  {detailsOpen ? "Collapse the brief." : "See the mission rules before you commit."}
-                </p>
-              </div>
-              <span
-                className="border-2 border-[#00E7FF] px-3 py-2 text-[10px] uppercase tracking-[0.25em] text-[#8FEFFF]"
-                style={{ fontFamily: displayFont }}
-              >
-                {detailsOpen ? "Hide" : "Reveal"}
-              </span>
-            </button>
-
-            {detailsOpen ? (
-              <div className="mt-4 grid gap-4 border-t-2 border-dashed border-[#2D3675] pt-4">
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-                    Rules
-                  </p>
-                  <p className="mt-3 text-[1.15rem] leading-[0.95] text-[#E4E8FF] sm:text-[1.45rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-                    {quest.rules ?? "No extra rules provided. Use common sense and keep it legit."}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-                    Proof Required
-                  </p>
-                  <p className="mt-3 text-[1.15rem] leading-[0.95] text-[#E4E8FF] sm:text-[1.45rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-                    {quest.proof_required ?? "Snap a photo or short write-up that proves the quest happened."}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-          </div>
+      <div className="grid gap-6 bg-[var(--surface)] px-5 py-8 text-center sm:px-8 sm:py-10">
+        <div className={`mx-auto flex h-20 w-20 -rotate-12 items-center justify-center border-[4px] border-black shadow-[6px_6px_0_0_#000] ${visual.tile}`}>
+          <CategoryIcon className="h-9 w-9" />
         </div>
 
-        <div className="flex flex-col justify-between gap-4 border-4 border-[#2D3675] bg-[#0C1330] p-4">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.35em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-              Dispatch
-            </p>
-            <p className="mt-3 text-[1.25rem] leading-[0.95] text-[#D8DEFF] sm:text-[1.6rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-              Submitted by {quest.submitter_handle ?? "SYSTEM"} and ready for your proof run.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onToggleSave}
-            className={`${pixelButtonClass} flex items-center justify-center gap-3 ${
-              isSaved ? "bg-[#FFD700] text-[#050816]" : ""
-            }`}
+        <div className="grid gap-4">
+          <p className="font-display text-[0.7rem] uppercase tracking-[0.22em] text-[var(--accent-red-dark)]">
+            {visual.label}
+          </p>
+          <h3
+            className="font-display text-3xl uppercase leading-[1.05] tracking-[0.06em] text-[var(--text)] sm:text-5xl"
             style={{ fontFamily: displayFont }}
           >
-            {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-            {isSaved ? "Saved Local" : "Save Quest"}
-          </button>
+            {quest.title}
+          </h3>
+          <div className="mx-auto w-full max-w-2xl border-[3px] border-dashed border-[color:var(--text-muted)] bg-[var(--surface-2)] px-5 py-5">
+            <p
+              className="text-[1.15rem] leading-8 text-[var(--text-muted)] sm:text-[1.2rem]"
+              style={{ fontFamily: bodyFont }}
+            >
+              {quest.description}
+            </p>
+          </div>
         </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="border-[3px] border-black bg-[var(--accent-blue-strong)] px-4 py-4 text-white shadow-[4px_4px_0_0_#000]">
+            <span className="block text-xs font-bold uppercase tracking-[0.22em] opacity-80">Reward</span>
+            <span className="mt-2 block font-display text-2xl uppercase text-[var(--accent-yellow)] text-stroke">
+              +{quest.xp_reward.toLocaleString()} XP
+            </span>
+          </div>
+          <div className="border-[3px] border-black bg-[var(--surface-4)] px-4 py-4 text-[var(--text)] shadow-[4px_4px_0_0_#000]">
+            <span className="block text-xs font-bold uppercase tracking-[0.22em] opacity-70">Difficulty</span>
+            <span className="mt-2 block font-display text-2xl uppercase text-[var(--accent-red)]">
+              {quest.difficulty}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t-[4px] border-black bg-[var(--surface-2)] p-5">
+        <Link
+          href={questHref}
+          className="btn-3d btn-primary flex w-full items-center justify-center px-6 py-4 font-display text-2xl uppercase tracking-[0.12em] text-white"
+        >
+          Start Quest
+        </Link>
       </div>
     </article>
   );

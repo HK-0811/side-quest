@@ -8,9 +8,24 @@ type TopThreePodiumProps = {
 };
 
 const podiumLayout = [
-  { rank: 2, heightClassName: "lg:h-56", accent: "border-[#c4d2ff] bg-[#1a2355]" },
-  { rank: 1, heightClassName: "lg:h-72", accent: "border-[#ffd84d] bg-[#43340d]" },
-  { rank: 3, heightClassName: "lg:h-48", accent: "border-[#ff7a59] bg-[#4b1f19]" },
+  {
+    rank: 2,
+    heightClassName: "lg:h-56",
+    accent: "bg-[var(--accent-blue)] text-white",
+    base: "bg-[var(--surface-2)]",
+  },
+  {
+    rank: 1,
+    heightClassName: "lg:h-72",
+    accent: "bg-[var(--accent-yellow)] text-black",
+    base: "bg-[var(--surface)]",
+  },
+  {
+    rank: 3,
+    heightClassName: "lg:h-48",
+    accent: "bg-[var(--accent-red)] text-white",
+    base: "bg-[var(--surface-3)]",
+  },
 ] as const;
 
 export function TopThreePodium({ entries }: TopThreePodiumProps) {
@@ -28,37 +43,41 @@ export function TopThreePodium({ entries }: TopThreePodiumProps) {
         return (
           <article
             key={entry.rank}
-            className={`flex flex-col justify-between border-4 border-black p-5 text-white shadow-[6px_6px_0_0_#020817] ${slot.accent} ${slot.heightClassName}`}
+            className={`cabinet-panel flex flex-col justify-between p-5 text-[var(--text)] ${slot.base} ${slot.heightClassName}`}
           >
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-white/75">
+              <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
                 Rank #{entry.rank}
               </p>
               <div className="mt-4 flex items-center gap-4">
-                <div className="grid h-16 w-16 place-items-center border-2 border-black bg-[#0a0e27] text-4xl shadow-[4px_4px_0_0_#000000]">
+                <div
+                  className={`grid h-16 w-16 place-items-center border-[4px] border-black text-4xl shadow-[4px_4px_0_0_#000000] ${slot.accent}`}
+                >
                   {entry.emoji}
                 </div>
                 <div className="min-w-0">
                   <Link
                     href={`/profile/${entry.handle}`}
-                    className="block truncate text-xl font-black uppercase tracking-[0.12em] text-white transition-colors hover:text-[#00f5d4] [overflow-wrap:anywhere]"
+                    className="block truncate font-display text-[1rem] uppercase tracking-[0.12em] text-[var(--text)] transition-colors hover:text-[var(--accent-red)] [overflow-wrap:anywhere]"
                   >
                     {entry.handle}
                   </Link>
-                  <p className="mt-2 text-sm text-white/80">{entry.title}</p>
+                  <p className="mt-2 font-body text-[1rem] leading-6 text-[var(--text-muted)]">
+                    {entry.title}
+                  </p>
                 </div>
               </div>
             </div>
             <div className="mt-5 space-y-3">
-              <p className="text-3xl font-black">
+              <p className="font-display text-3xl text-[var(--text)]">
                 {new Intl.NumberFormat("en-US").format(entry.totalXp)} XP
               </p>
               <div className="flex flex-wrap gap-2">
-                <span className="border-2 border-black bg-[#0a0e27] px-3 py-1 text-xs font-black uppercase tracking-[0.14em] text-white">
-                  {entry.verifiedQuests} verified
+                <span className="border-[3px] border-black bg-[var(--surface-2)] px-3 py-1 font-display text-[0.58rem] uppercase tracking-[0.14em] text-[var(--text)] shadow-[3px_3px_0_0_#000]">
+                  {entry.verifiedQuests} clears
                 </span>
                 <span
-                  className={`border-2 px-3 py-1 text-xs font-black uppercase tracking-[0.14em] ${categoryMeta[entry.favoriteCategory].className}`}
+                  className={`border-[3px] px-3 py-1 font-display text-[0.58rem] uppercase tracking-[0.14em] shadow-[3px_3px_0_0_#000] ${categoryMeta[entry.favoriteCategory].className}`}
                 >
                   {categoryMeta[entry.favoriteCategory].emoji}{" "}
                   {categoryMeta[entry.favoriteCategory].label}

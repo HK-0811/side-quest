@@ -4,7 +4,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase";
 import {
   ApiRouteError,
   assertFound,
-  assertNotSelfAction,
   handleRouteError,
   jsonResponse,
   parseJsonBody,
@@ -19,7 +18,11 @@ export async function POST(
 ) {
   try {
     const user = await requireUser(request);
-    const completionId = await requireUuidRouteParam(context.params, "id", "INVALID_COMPLETION_ID");
+    const completionId = await requireUuidRouteParam(
+      context.params,
+      "id",
+      "INVALID_COMPLETION_ID",
+    );
     const body = await parseJsonBody(request, voteSchema);
     const adminClient = createSupabaseAdminClient();
 
@@ -40,21 +43,6 @@ export async function POST(
 
     assertFound(completion, "COMPLETION_NOT_FOUND", "Completion not found.");
 
-    if (completion.status !== "pending") {
-      throw new ApiRouteError(
-        409,
-        "COMPLETION_NOT_OPEN_FOR_VOTING",
-        "Only pending completions can be voted on.",
-      );
-    }
-
-    assertNotSelfAction(
-      user.id,
-      completion.user_id,
-      "SELF_VOTE_NOT_ALLOWED",
-      "You cannot vote on your own completion.",
-    );
-
     const { error: voteError } = await adminClient.from("completion_votes").insert({
       user_id: user.id,
       completion_id: completionId,
@@ -63,7 +51,7 @@ export async function POST(
 
     if (voteError) {
       if (voteError.code === "23505") {
-        throw new ApiRouteError(409, "DUPLICATE_VOTE", "You have already voted on this completion.");
+        throw new ApiRouteError(409, "DUPLICATE_VOTE", "You have already voted on this replay.");
       }
 
       throw new ApiRouteError(

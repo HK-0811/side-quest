@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { apiPost } from "@/lib/api";
+import { ApiClientError, apiPost } from "@/lib/api";
+import { clearStoredIdentity } from "@/lib/identity";
 
 import type { CompletionStatus } from "@/components/feed/types";
 
@@ -23,12 +24,15 @@ export function VoteButtons({
   initialVote = null,
   status,
 }: VoteButtonsProps) {
-  const [legitVotes, setLegitVotes] = useState(initialLegit);
-  const [susVotes, setSusVotes] = useState(initialSus);
-  const [selection, setSelection] = useState<VoteChoice>(initialVote);
-  const [currentStatus, setCurrentStatus] = useState(status);
+  const [voteState, setVoteState] = useState(() => ({
+    legitVotes: initialLegit,
+    susVotes: initialSus,
+    selection: initialVote,
+    currentStatus: status,
+  }));
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const { legitVotes, susVotes, selection, currentStatus } = voteState;
 
   function castVote(nextVote: Exclude<VoteChoice, null>) {
     if (selection) {
@@ -39,35 +43,44 @@ export function VoteButtons({
       setFeedback(null);
 
       if (!completionId) {
-        setSelection(nextVote);
-
-        if (nextVote === "legit") {
-          setLegitVotes((current) => current + 1);
-          return;
-        }
-
-        setSusVotes((current) => current + 1);
+        setFeedback("This replay is missing its vote route.");
         return;
       }
 
       try {
-        const response = await apiPost<{
+        const result = await apiPost<{
           legit_votes: number;
           sus_votes: number;
           status: CompletionStatus;
-        }>(`/api/completions/${completionId}/vote`, { vote: nextVote });
+        }>(`/api/completions/${completionId}/vote`, {
+          vote: nextVote,
+        });
 
-        setSelection(nextVote);
-        setLegitVotes(response.legit_votes);
-        setSusVotes(response.sus_votes);
-        setCurrentStatus(response.status);
+        setVoteState({
+          legitVotes: result.legit_votes,
+          susVotes: result.sus_votes,
+          selection: nextVote,
+          currentStatus: result.status,
+        });
+        setFeedback("Crowd call locked in.");
       } catch (error) {
-        setFeedback(error instanceof Error ? error.message : "Vote failed. Try again.");
+        if (error instanceof ApiClientError) {
+          if (error.code === "UNKNOWN_USER" || error.code === "USER_REQUIRED") {
+            clearStoredIdentity();
+            setFeedback("Your player tag expired from an older build. Pick a fresh tag before voting.");
+            return;
+          }
+
+          setFeedback(error.message);
+          return;
+        }
+
+        setFeedback("Vote failed. Try again.");
       }
     });
   }
 
-  const controlsDisabled = isPending || currentStatus === "rejected" || currentStatus === "verified";
+  const controlsDisabled = isPending || Boolean(selection);
 
   return (
     <div className="flex flex-col gap-3">
@@ -77,10 +90,10 @@ export function VoteButtons({
           onClick={() => castVote("legit")}
           disabled={controlsDisabled}
           aria-pressed={selection === "legit"}
-          className={`flex-1 border-2 px-4 py-3 text-sm font-black uppercase tracking-[0.14em] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`flex-1 border-[3px] px-4 py-3 text-sm font-display uppercase tracking-[0.14em] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${
             selection === "legit"
-              ? "border-[#44ff8b] bg-[#103723] text-[#e5ffef]"
-              : "border-[#2eaa5f] bg-[#0d281a] text-[#d1ffe1]"
+              ? "border-black bg-[var(--accent-yellow)] text-black shadow-[4px_4px_0_0_#000]"
+              : "border-black bg-[var(--surface-2)] text-[var(--text)]"
           }`}
         >
           Legit? <span className="ml-2 text-base">{legitVotes}</span>
@@ -90,29 +103,31 @@ export function VoteButtons({
           onClick={() => castVote("sus")}
           disabled={controlsDisabled}
           aria-pressed={selection === "sus"}
-          className={`flex-1 border-2 px-4 py-3 text-sm font-black uppercase tracking-[0.14em] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`flex-1 border-[3px] px-4 py-3 text-sm font-display uppercase tracking-[0.14em] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${
             selection === "sus"
-              ? "border-[#ff627a] bg-[#42131c] text-[#fff0f2]"
-              : "border-[#c74159] bg-[#2d1117] text-[#ffdfe6]"
+              ? "border-black bg-[var(--accent-red)] text-white shadow-[4px_4px_0_0_#000]"
+              : "border-black bg-[var(--surface-3)] text-[var(--text)]"
           }`}
         >
           Sus <span className="ml-2 text-base">{susVotes}</span>
         </button>
       </div>
-      <p className="text-xs uppercase tracking-[0.16em] text-[#98a8e8]">
+      <p className="text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
         {selection === "legit" && "Vote locked. You called it legit."}
         {selection === "sus" && "Vote locked. You called it suspicious."}
         {!selection &&
           currentStatus === "verified" &&
-          "This run already cleared the five-legit threshold."}
+          "This replay is already verified, but you can still add your vote."}
         {!selection &&
           currentStatus === "pending" &&
-          "Five legit votes with a 70% ratio verifies the run."}
+          "Add your call to the crowd vote."}
         {!selection &&
           currentStatus === "rejected" &&
-          "Rejected runs stay visible, but votes are closed here."}
+          "This replay is currently rejected, but you can still add your vote."}
       </p>
-      {feedback ? <p className="text-xs uppercase tracking-[0.16em] text-[#ffb9c6]">{feedback}</p> : null}
+      {feedback ? (
+        <p className="text-xs uppercase tracking-[0.16em] text-[var(--accent-red-dark)]">{feedback}</p>
+      ) : null}
     </div>
   );
 }

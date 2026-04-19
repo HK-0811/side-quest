@@ -10,14 +10,13 @@ import {
 
 import type { QuestCategory, QuestDifficulty } from "@/store/filters";
 
-export const displayFont = "'Press Start 2P', var(--font-geist-mono), monospace";
-export const bodyFont = "'VT323', var(--font-geist-mono), monospace";
+export const bodyFont = "var(--font-body), sans-serif";
+export const displayFont = "var(--font-display), sans-serif";
 
-export const pixelPanelClass =
-  "border-4 border-[#2D3675] bg-[#12183A] shadow-[6px_6px_0_0_#050816]";
+export const pixelPanelClass = "cabinet-panel";
 
 export const pixelButtonClass =
-  "border-4 border-[#2D3675] bg-[#1A2252] px-4 py-3 text-sm uppercase tracking-[0.2em] text-white transition duration-150 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[4px_4px_0_0_#050816] active:translate-x-[6px] active:translate-y-[6px] active:shadow-none";
+  "border-[3px] border-black bg-[var(--accent-red)] px-4 py-3 text-sm uppercase tracking-[0.2em] text-white shadow-[0_4px_0_0_var(--accent-red-dark)] transition duration-150 hover:translate-y-[2px] hover:shadow-[0_2px_0_0_var(--accent-red-dark)] active:translate-y-[4px] active:shadow-none";
 
 export const difficultyMeta: Record<
   QuestDifficulty,
@@ -25,18 +24,18 @@ export const difficultyMeta: Record<
 > = {
   easy: {
     label: "Easy",
-    badgeClass: "border-[#4ADE80] bg-[#10341C] text-[#6EF39A]",
-    pulseClass: "shadow-[0_0_0_2px_rgba(74,222,128,0.2)]",
+    badgeClass: "border-black bg-[var(--surface-3)] text-[var(--text)]",
+    pulseClass: "shadow-[0_0_0_2px_rgba(0,0,0,0.08)]",
   },
   medium: {
     label: "Medium",
-    badgeClass: "border-[#FBBF24] bg-[#3B2707] text-[#FFD86D]",
-    pulseClass: "shadow-[0_0_0_2px_rgba(251,191,36,0.2)]",
+    badgeClass: "border-black bg-[var(--accent-yellow)] text-black",
+    pulseClass: "shadow-[0_0_0_2px_rgba(252,212,0,0.25)]",
   },
   hard: {
     label: "Hard",
-    badgeClass: "border-[#FF5A7A] bg-[#401220] text-[#FF9FB3]",
-    pulseClass: "shadow-[0_0_0_2px_rgba(255,90,122,0.2)]",
+    badgeClass: "border-black bg-[var(--accent-red)] text-white",
+    pulseClass: "shadow-[0_0_0_2px_rgba(229,37,33,0.24)]",
   },
 };
 
@@ -47,44 +46,44 @@ export const categoryMeta: Record<
   mental: {
     label: "Mental",
     icon: Brain,
-    badgeClass: "border-[#00E7FF] bg-[#062E36] text-[#8DF6FF]",
-    accentClass: "text-[#00E7FF]",
+    badgeClass: "border-black bg-[var(--accent-blue)] text-white",
+    accentClass: "text-[var(--accent-blue-dark)]",
   },
   creative: {
     label: "Creative",
     icon: Paintbrush2,
-    badgeClass: "border-[#FF9F1C] bg-[#3D2404] text-[#FFD18B]",
-    accentClass: "text-[#FF9F1C]",
+    badgeClass: "border-black bg-[var(--accent-yellow)] text-black",
+    accentClass: "text-[var(--accent-yellow-dark)]",
   },
   adventure: {
     label: "Adventure",
     icon: Compass,
-    badgeClass: "border-[#FF4FD8] bg-[#3B1034] text-[#FFB7F0]",
-    accentClass: "text-[#FF4FD8]",
+    badgeClass: "border-black bg-[var(--accent-red)] text-white",
+    accentClass: "text-[var(--accent-red-dark)]",
   },
   social: {
     label: "Social",
     icon: Users,
-    badgeClass: "border-[#4ADE80] bg-[#10341C] text-[#B5FFD0]",
-    accentClass: "text-[#4ADE80]",
+    badgeClass: "border-black bg-[var(--surface-4)] text-[var(--text)]",
+    accentClass: "text-[var(--text)]",
   },
   physical: {
     label: "Physical",
     icon: Dumbbell,
-    badgeClass: "border-[#FFD700] bg-[#3C3203] text-[#FFF0A8]",
-    accentClass: "text-[#FFD700]",
+    badgeClass: "border-black bg-[var(--accent-yellow)] text-black",
+    accentClass: "text-[var(--accent-yellow-dark)]",
   },
 };
 
 export const statusMeta = {
   live: {
     label: "LIVE DROP",
-    className: "border-[#00E7FF] bg-[#082E48] text-[#8FEFFF]",
+    className: "border-black bg-[var(--accent-blue)] text-white",
     icon: Sparkles,
   },
   saved: {
     label: "LOCAL CACHE",
-    className: "border-[#FFD700] bg-[#3C3203] text-[#FFF0A8]",
+    className: "border-black bg-[var(--accent-yellow)] text-black",
     icon: Sparkles,
   },
 };

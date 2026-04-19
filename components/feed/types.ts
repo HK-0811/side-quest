@@ -1,3 +1,5 @@
+import type { ProofVerdict } from "@/lib/types";
+
 export const feedCategories = [
   "all",
   "adventure",
@@ -36,6 +38,8 @@ export type CompletionCardData = {
   evidenceHighlight: string;
   evidenceUrl?: string | null;
   userVote?: "legit" | "sus" | null;
+  proofVerdict: ProofVerdict;
+  proofReason?: string | null;
 };
 
 export const categoryMeta: Record<
@@ -44,33 +48,33 @@ export const categoryMeta: Record<
 > = {
   all: {
     label: "All Zones",
-    emoji: "🕹️",
-    className: "border-[#5b6cff] bg-[#1d2457] text-[#f8f9ff]",
+    emoji: "\u{1F3AE}",
+    className: "border-black bg-[var(--accent-blue)] text-white",
   },
   adventure: {
     label: "Adventure",
-    emoji: "🗺️",
-    className: "border-[#00f5d4] bg-[#0f3f48] text-[#d9fff8]",
+    emoji: "\u{1F5FA}\u{FE0F}",
+    className: "border-black bg-[var(--accent-red)] text-white",
   },
   creative: {
     label: "Creative",
-    emoji: "🎨",
-    className: "border-[#ff7a59] bg-[#4a1e2b] text-[#fff0eb]",
+    emoji: "\u{1F3A8}",
+    className: "border-black bg-[var(--accent-yellow)] text-black",
   },
   mental: {
     label: "Mental",
-    emoji: "🧠",
-    className: "border-[#7c89ff] bg-[#222a66] text-[#eef0ff]",
+    emoji: "\u{1F9E0}",
+    className: "border-black bg-[var(--accent-blue)] text-white",
   },
   physical: {
     label: "Physical",
-    emoji: "💥",
-    className: "border-[#ffd84d] bg-[#4d3a12] text-[#fff9dc]",
+    emoji: "\u{1F4A5}",
+    className: "border-black bg-[var(--accent-yellow)] text-black",
   },
   social: {
     label: "Social",
-    emoji: "🎤",
-    className: "border-[#ff4fd8] bg-[#4d1843] text-[#fff0fb]",
+    emoji: "\u{1F3A4}",
+    className: "border-black bg-[var(--surface-4)] text-[var(--text)]",
   },
 };
 
@@ -80,15 +84,15 @@ export const difficultyMeta: Record<
 > = {
   easy: {
     label: "Easy",
-    className: "border-[#44ff8b] bg-[#113724] text-[#d9ffe7]",
+    className: "border-black bg-[var(--surface-3)] text-[var(--text)]",
   },
   medium: {
     label: "Medium",
-    className: "border-[#ffd84d] bg-[#4a390f] text-[#fff9dd]",
+    className: "border-black bg-[var(--accent-yellow)] text-black",
   },
   hard: {
     label: "Hard",
-    className: "border-[#ff627a] bg-[#4d1823] text-[#ffe7eb]",
+    className: "border-black bg-[var(--accent-red)] text-white",
   },
 };
 
@@ -98,15 +102,37 @@ export const statusMeta: Record<
 > = {
   pending: {
     label: "Pending",
-    className: "border-[#00f5d4] bg-[#10363d] text-[#dbfffb]",
+    className: "border-black bg-[var(--accent-blue)] text-white",
   },
   verified: {
     label: "Verified",
-    className: "border-[#44ff8b] bg-[#113724] text-[#d9ffe7]",
+    className: "border-black bg-[var(--accent-yellow)] text-black",
   },
   rejected: {
     label: "Rejected",
-    className: "border-[#ff627a] bg-[#4d1823] text-[#ffe7eb]",
+    className: "border-black bg-[var(--accent-red)] text-white",
+  },
+};
+
+export const proofVerdictMeta: Record<
+  ProofVerdict,
+  { label: string; className: string }
+> = {
+  unchecked: {
+    label: "Community Review",
+    className: "border-black bg-[var(--surface-3)] text-[var(--text)]",
+  },
+  match: {
+    label: "Strong Match",
+    className: "border-black bg-[var(--accent-yellow)] text-black",
+  },
+  unclear: {
+    label: "Needs Clearer Proof",
+    className: "border-black bg-[var(--surface-4)] text-[var(--text)]",
+  },
+  mismatch: {
+    label: "Weak Match",
+    className: "border-black bg-[var(--accent-red)] text-white",
   },
 };
 
@@ -116,14 +142,14 @@ export const sortMeta: Record<
 > = {
   newest: {
     label: "Newest",
-    hint: "Fresh proof drops first.",
+    hint: "Latest proof photos first.",
   },
   trending: {
     label: "Trending",
-    hint: "Most discussion and legit heat.",
+    hint: "Most active clears and community chatter.",
   },
   random: {
     label: "Wildcard",
-    hint: "A noisy mix weighted toward big XP.",
+    hint: "Shuffle the wall for a surprise run.",
   },
 };

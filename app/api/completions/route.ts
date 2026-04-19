@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
 
     const { data: quest, error: questError } = await adminClient
       .from("quests")
-      .select("id, status")
+      .select("id, title, description, difficulty, category, rules, proof_required, status")
       .eq("id", body.quest_id)
       .maybeSingle();
 
@@ -149,8 +149,32 @@ export async function POST(request: NextRequest) {
       throw new ApiRouteError(404, "QUEST_NOT_FOUND", "Quest not found.");
     }
 
-    if (quest.status === "rejected") {
-      throw new ApiRouteError(409, "QUEST_UNAVAILABLE", "Rejected quests cannot receive completions.");
+    if (quest.status !== "approved") {
+      throw new ApiRouteError(409, "QUEST_UNAVAILABLE", "Only live quests can receive completions.");
+    }
+
+    const { data: existingCompletion, error: existingCompletionError } = await adminClient
+      .from("completions")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("quest_id", body.quest_id)
+      .maybeSingle();
+
+    if (existingCompletionError) {
+      throw new ApiRouteError(
+        500,
+        existingCompletionError.code ?? "COMPLETION_LOOKUP_FAILED",
+        existingCompletionError.message,
+        existingCompletionError.details,
+      );
+    }
+
+    if (existingCompletion) {
+      throw new ApiRouteError(
+        409,
+        "DUPLICATE_COMPLETION",
+        "You have already posted proof for this quest.",
+      );
     }
 
     const { data, error } = await adminClient
@@ -160,11 +184,24 @@ export async function POST(request: NextRequest) {
         quest_id: body.quest_id,
         evidence_urls: body.evidence_urls,
         caption: body.caption ?? null,
+        proof_verdict: "unchecked",
+        proof_reason: null,
+        proof_confidence: null,
+        proof_model: null,
+        proof_checked_at: null,
       })
       .select(COMPLETION_FEED_SELECT)
       .single();
 
     if (error) {
+      if (error.code === "23505") {
+        throw new ApiRouteError(
+          409,
+          "DUPLICATE_COMPLETION",
+          "You have already posted proof for this quest.",
+        );
+      }
+
       throw new ApiRouteError(500, error.code ?? "COMPLETION_CREATE_FAILED", error.message, error.details);
     }
 

@@ -23,6 +23,11 @@ export const QUEST_WITH_SUBMITTER_SELECT = `
   status,
   upvotes,
   times_shown,
+  intake_verdict,
+  intake_reason,
+  intake_confidence,
+  intake_model,
+  intake_checked_at,
   created_at,
   submitted_by_user:users!quests_submitted_by_fkey(id, handle, emoji)
 `;
@@ -37,6 +42,11 @@ export const COMPLETION_FEED_SELECT = `
   sus_votes,
   status,
   xp_awarded,
+  proof_verdict,
+  proof_reason,
+  proof_confidence,
+  proof_model,
+  proof_checked_at,
   created_at,
   user:users!completions_user_id_fkey(id, handle, emoji),
   quest:quests!completions_quest_id_fkey(
@@ -50,6 +60,8 @@ export const COMPLETION_FEED_SELECT = `
     proof_required,
     status,
     submitted_by,
+    intake_verdict,
+    intake_reason,
     created_at
   ),
   comments(id)

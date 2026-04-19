@@ -101,16 +101,6 @@ export function parseSearchParams<T>(
   return schema.parse(Object.fromEntries(url.searchParams.entries()));
 }
 
-export function getRequestIp(request: NextRequest | Request): string {
-  const forwardedFor = request.headers.get("x-sq-ip") ?? request.headers.get("x-forwarded-for");
-
-  if (forwardedFor) {
-    return forwardedFor.split(",")[0]?.trim() ?? "0.0.0.0";
-  }
-
-  return request.headers.get("x-real-ip") ?? "0.0.0.0";
-}
-
 export function getRequestUserId(request: NextRequest | Request): string | null {
   const userId = request.headers.get("x-user-id")?.trim();
 

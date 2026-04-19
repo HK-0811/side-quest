@@ -16,6 +16,8 @@ export type QuestCategory =
 export type QuestStatus = "pending" | "approved" | "rejected";
 export type CompletionStatus = "pending" | "verified" | "rejected";
 export type VoteType = "legit" | "sus";
+export type QuestIntakeVerdict = "unchecked" | "approved" | "review" | "rejected";
+export type ProofVerdict = "unchecked" | "match" | "unclear" | "mismatch";
 
 export interface Database {
   public: {
@@ -58,6 +60,11 @@ export interface Database {
           status: QuestStatus;
           upvotes: number;
           times_shown: number;
+          intake_verdict: QuestIntakeVerdict;
+          intake_reason: string | null;
+          intake_confidence: number | null;
+          intake_model: string | null;
+          intake_checked_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -73,6 +80,11 @@ export interface Database {
           status?: QuestStatus;
           upvotes?: number;
           times_shown?: number;
+          intake_verdict?: QuestIntakeVerdict;
+          intake_reason?: string | null;
+          intake_confidence?: number | null;
+          intake_model?: string | null;
+          intake_checked_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -88,6 +100,11 @@ export interface Database {
           status?: QuestStatus;
           upvotes?: number;
           times_shown?: number;
+          intake_verdict?: QuestIntakeVerdict;
+          intake_reason?: string | null;
+          intake_confidence?: number | null;
+          intake_model?: string | null;
+          intake_checked_at?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -111,6 +128,11 @@ export interface Database {
           sus_votes: number;
           status: CompletionStatus;
           xp_awarded: number;
+          proof_verdict: ProofVerdict;
+          proof_reason: string | null;
+          proof_confidence: number | null;
+          proof_model: string | null;
+          proof_checked_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -123,6 +145,11 @@ export interface Database {
           sus_votes?: number;
           status?: CompletionStatus;
           xp_awarded?: number;
+          proof_verdict?: ProofVerdict;
+          proof_reason?: string | null;
+          proof_confidence?: number | null;
+          proof_model?: string | null;
+          proof_checked_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -135,6 +162,11 @@ export interface Database {
           sus_votes?: number;
           status?: CompletionStatus;
           xp_awarded?: number;
+          proof_verdict?: ProofVerdict;
+          proof_reason?: string | null;
+          proof_confidence?: number | null;
+          proof_model?: string | null;
+          proof_checked_at?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -340,6 +372,8 @@ export type QuestSummary = Pick<
   | "proof_required"
   | "status"
   | "submitted_by"
+  | "intake_verdict"
+  | "intake_reason"
   | "created_at"
 >;
 
@@ -430,4 +464,20 @@ export interface CreateCommentInput {
 export interface UploadResponse {
   url: string;
   path: string;
+}
+
+export interface QuestIntakeReview {
+  verdict: QuestIntakeVerdict;
+  reason: string | null;
+  confidence: number | null;
+  model: string | null;
+  checked_at: string | null;
+}
+
+export interface ProofReview {
+  verdict: ProofVerdict;
+  reason: string | null;
+  confidence: number | null;
+  model: string | null;
+  checked_at: string | null;
 }

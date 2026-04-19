@@ -1,21 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { ChevronDown, LogOut } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
-import { PixelBadge } from "@/components/shared/PixelBadge";
-import { pixelButtonClasses, pixelButtonStyleVars } from "@/components/shared/PixelButton";
 import {
   SIDEQUEST_USER_EVENT,
   readStoredUser,
   type SideQuestUser,
 } from "@/components/shared/local-user";
+import { clearStoredIdentity } from "@/lib/identity";
 
 const navItems = [
   { href: "/", label: "Home" },
   { href: "/feed", label: "Feed" },
-  { href: "/leaderboard", label: "Ranks" },
+  { href: "/leaderboard", label: "Hall" },
   { href: "/submit", label: "Submit" },
 ];
 
@@ -29,7 +29,10 @@ function isActivePath(pathname: string, href: string) {
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<SideQuestUser | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const syncUser = () => {
@@ -46,45 +49,57 @@ export function Header() {
     };
   }, []);
 
-  return (
-    <header className="sticky top-0 z-30 border-b-[4px] border-[var(--border-strong)] bg-[rgba(7,11,28,0.86)] backdrop-blur-md">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(255,79,216,0.08),transparent_35%,rgba(0,246,255,0.08))]"
-      />
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [pathname]);
 
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-        <div className="flex flex-col gap-3 lg:max-w-[28rem]">
-          <Link className="inline-flex flex-col gap-2" href="/">
-            <span className="font-display text-[0.95rem] uppercase tracking-[0.22em] text-[var(--text)] sm:text-[1.15rem]">
-              SideQuest
-            </span>
-            <span className="font-body text-[1.55rem] uppercase tracking-[0.18em] text-[var(--text-muted)] sm:text-[1.8rem]">
-              Roll a quest. Gain XP. Touch grass.
+  useEffect(() => {
+    if (!isMenuOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    }
+
+    window.addEventListener("mousedown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [isMenuOpen]);
+
+  function handleLogout() {
+    clearStoredIdentity();
+    setUser(null);
+    setIsMenuOpen(false);
+    router.refresh();
+  }
+
+  return (
+    <header className="fixed inset-x-0 top-0 z-50 border-b-[4px] border-black bg-[var(--accent-red)] shadow-[0_4px_0_0_var(--accent-red-dark)]">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="font-display text-[1.15rem] uppercase tracking-tight text-white text-stroke sm:text-[1.45rem]">
+              World 1-1
             </span>
           </Link>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <PixelBadge tone="pink">8-Bit Beta</PixelBadge>
-            <PixelBadge tone="cyan">No Auth</PixelBadge>
-            <PixelBadge tone="yellow">Arcade Shell Online</PixelBadge>
-          </div>
         </div>
 
-        <nav className="flex w-full flex-wrap gap-3 lg:w-auto" aria-label="Primary">
+        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
           {navItems.map((item) => {
             const active = isActivePath(pathname, item.href);
 
             return (
               <Link
                 key={item.href}
-                className={pixelButtonClasses({
-                  className: "min-w-[calc(50%-0.375rem)] justify-center sm:min-w-[116px]",
-                  size: "sm",
-                })}
-                aria-current={active ? "page" : undefined}
                 href={item.href}
-                style={pixelButtonStyleVars(active ? "primary" : "ghost")}
+                className={`font-display text-[0.74rem] uppercase tracking-[0.18em] ${
+                  active ? "text-[var(--accent-yellow)] underline decoration-[3px] underline-offset-[8px]" : "text-white"
+                }`}
               >
                 {item.label}
               </Link>
@@ -92,22 +107,61 @@ export function Header() {
           })}
         </nav>
 
-        <div className="grid w-full gap-2 justify-self-end sm:w-auto">
-          <PixelBadge tone="navy" className="justify-center text-center">
-            Anonymous Identity
-          </PixelBadge>
-          <div className="pixel-panel flex min-h-[72px] w-full min-w-0 items-center gap-3 px-3 py-2 sm:min-w-[220px]">
-            <div className="grid h-12 w-12 place-items-center border-[4px] border-[var(--accent-cyan)] bg-[rgba(0,246,255,0.12)] text-[1.8rem] [box-shadow:4px_4px_0_rgba(0,246,255,0.18)]">
-              {user?.emoji ?? "?"}
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-[0.5rem] uppercase tracking-[0.18em] text-[var(--accent-cyan)]">
-                Current Handle
-              </p>
-              <p className="truncate font-body text-[1.45rem] uppercase tracking-[0.08em] text-[var(--text)] sm:text-[1.85rem]">
-                {user?.handle ?? "New Player"}
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              aria-label="Player menu"
+              aria-expanded={isMenuOpen}
+              onClick={() => setIsMenuOpen((current) => !current)}
+              className={`flex min-h-11 items-center gap-2 border-[3px] border-black px-3 py-2 text-black shadow-[3px_3px_0_0_#000] transition-transform hover:translate-y-[1px] ${
+                isMenuOpen
+                  ? "bg-[var(--surface)]"
+                  : "bg-[var(--accent-yellow)]"
+              }`}
+            >
+              <span className="font-display text-[0.8rem] uppercase tracking-[0.12em]">
+                {user?.emoji ?? "?"} {user?.handle ?? "Player"}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${isMenuOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {isMenuOpen ? (
+              <div className="absolute right-0 top-[calc(100%+0.6rem)] z-50 min-w-[13rem] border-[4px] border-black bg-[var(--surface)] p-3 shadow-[6px_6px_0_0_#000]">
+                <p className="font-display text-[0.52rem] uppercase tracking-[0.18em] text-[var(--accent-red-dark)]">
+                  Player Menu
+                </p>
+                {user ? (
+                  <div className="mt-3 border-[3px] border-black bg-[var(--surface-2)] px-3 py-3 shadow-[3px_3px_0_0_#000]">
+                    <p className="font-display text-[0.52rem] uppercase tracking-[0.16em] text-[var(--accent-red-dark)]">
+                      Current Hero
+                    </p>
+                    <p className="mt-2 font-display text-[0.72rem] uppercase tracking-[0.12em] text-[var(--text)]">
+                      {user.emoji} {user.handle}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
+                    No player tag selected.
+                  </p>
+                )}
+
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="btn-3d btn-primary mt-3 w-full px-3 py-3 font-display text-[0.62rem] uppercase tracking-[0.14em] text-white"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <LogOut className="h-4 w-4" />
+                      Log Out
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

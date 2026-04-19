@@ -1,16 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { QuestCompletionPanel } from "@/app/quest/[id]/QuestCompletionPanel";
-import { getQuestDetail } from "@/app/quest/[id]/mockQuestData";
 import { categoryMeta, difficultyMeta } from "@/components/feed/types";
 import {
+  COMPLETION_FEED_SELECT,
   QUEST_WITH_SUBMITTER_SELECT,
+  type RawCompletionFeedRow,
   type RawQuestWithSubmitter,
+  mapCompletionFeedRow,
   mapQuestWithSubmitter,
 } from "@/lib/db";
+import { buildAbsoluteUrl } from "@/lib/server";
 import { createSupabaseServerClient } from "@/lib/supabase";
-
-export const dynamic = "force-dynamic";
 
 type QuestPageProps = {
   params: Promise<{
@@ -18,221 +21,256 @@ type QuestPageProps = {
   }>;
 };
 
-type LiveQuestView = ReturnType<typeof getQuestDetail> & {
-  isPreview: boolean;
-};
-
 function formatXp(value: number) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-function estimateTime(difficulty: "easy" | "medium" | "hard") {
-  if (difficulty === "hard") {
-    return "30-60 min";
+function proofVerdictLabel(verdict: string | null) {
+  switch (verdict) {
+    case "match":
+      return "Strong Match";
+    case "unclear":
+      return "Needs Clearer Proof";
+    case "mismatch":
+      return "Weak Match";
+    default:
+      return "Community Review";
   }
-
-  if (difficulty === "medium") {
-    return "15-30 min";
-  }
-
-  return "5-15 min";
 }
 
-function splitGuideText(value: string | null | undefined, fallback: string[]) {
-  if (!value) {
-    return fallback;
-  }
-
-  const parts = value
-    .split(/\r?\n|(?<=\.)\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  return parts.length > 0 ? parts : fallback;
-}
-
-async function loadLiveQuest(id: string): Promise<LiveQuestView> {
+async function getQuestPageData(questId: string) {
   const supabase = createSupabaseServerClient();
-  const [{ data: questRow, error: questError }, { data: stats, error: statsError }] =
+
+  const [{ data: questRow, error: questError }, { data: completionRows, error: completionError }] =
     await Promise.all([
-      supabase.from("quests").select(QUEST_WITH_SUBMITTER_SELECT).eq("id", id).maybeSingle(),
-      supabase.from("quest_stats").select("*").eq("id", id).maybeSingle(),
+      supabase.from("quests").select(QUEST_WITH_SUBMITTER_SELECT).eq("id", questId).maybeSingle(),
+      supabase
+        .from("completions")
+        .select(COMPLETION_FEED_SELECT)
+        .eq("quest_id", questId)
+        .order("created_at", { ascending: false })
+        .range(0, 5),
     ]);
 
   if (questError) {
-    throw questError;
+    throw new Error(questError.message);
   }
 
-  if (statsError) {
-    throw statsError;
+  if (completionError) {
+    throw new Error(completionError.message);
   }
 
   if (!questRow) {
-    throw new Error("Quest not found.");
+    return null;
   }
 
-  const quest = mapQuestWithSubmitter(questRow as RawQuestWithSubmitter);
-  const totalAttempts = stats?.total_attempts ?? 0;
-  const verifiedCompletions = stats?.verified_completions ?? 0;
+  return {
+    quest: mapQuestWithSubmitter(questRow as RawQuestWithSubmitter),
+    completions: ((completionRows ?? []) as RawCompletionFeedRow[]).map((row) =>
+      mapCompletionFeedRow(row),
+    ),
+  };
+}
+
+export async function generateMetadata({ params }: QuestPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const questId = decodeURIComponent(id);
+  const data = await getQuestPageData(questId);
+
+  if (!data) {
+    return {
+      title: "Quest Not Found",
+      description: "This side quest could not be found.",
+    };
+  }
+
+  const shareImageUrl = buildAbsoluteUrl(
+    `/quest/${encodeURIComponent(questId)}/opengraph-image`,
+  );
+  const questUrl = buildAbsoluteUrl(`/quest/${encodeURIComponent(questId)}`);
 
   return {
-    id: quest.id,
-    title: quest.title,
-    description: quest.description,
-    difficulty: quest.difficulty,
-    category: quest.category,
-    xpReward: quest.xp_reward,
-    rules: splitGuideText(quest.rules, [
-      "Complete the prompt in one honest run.",
-      "Keep the proof readable enough for strangers to verify.",
-    ]),
-    proofIdeas: splitGuideText(quest.proof_required, [
-      "One clear photo of the result.",
-      "One environmental clue that proves where it happened.",
-    ]),
-    status: quest.status === "approved" ? "approved" : "pending",
-    submitter: {
-      handle: quest.submitted_by_user?.handle ?? "system",
-      emoji: quest.submitted_by_user?.emoji ?? "🎮",
+    title: data.quest.title,
+    description: data.quest.description,
+    openGraph: {
+      title: data.quest.title,
+      description: data.quest.description,
+      url: questUrl,
+      type: "article",
+      images: [
+        {
+          url: shareImageUrl,
+          width: 1200,
+          height: 630,
+          alt: data.quest.title,
+        },
+      ],
     },
-    timeEstimate: estimateTime(quest.difficulty),
-    completions: totalAttempts,
-    legitRate:
-      totalAttempts === 0 ? 0 : Math.round((verifiedCompletions / totalAttempts) * 100),
-    rumor:
-      quest.status === "pending"
-        ? "This quest is still fighting for approval. Upvotes push it into the live generator."
-        : "Approved quests with better proof prompts tend to earn faster legit votes.",
-    isPreview: false,
+    twitter: {
+      card: "summary_large_image",
+      title: data.quest.title,
+      description: data.quest.description,
+      images: [shareImageUrl],
+    },
   };
 }
 
 export default async function QuestDetailPage({ params }: QuestPageProps) {
   const { id } = await params;
-  let quest: LiveQuestView;
+  const questId = decodeURIComponent(id);
+  const data = await getQuestPageData(questId);
 
-  try {
-    quest = await loadLiveQuest(decodeURIComponent(id));
-  } catch {
-    quest = {
-      ...getQuestDetail(decodeURIComponent(id)),
-      isPreview: true,
-    };
+  if (!data) {
+    notFound();
   }
 
-  return (
-    <main className="min-h-screen bg-[#0a0e27] px-4 py-8 text-white sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-8">
-        {quest.isPreview ? (
-          <section className="border-4 border-[#ffd84d] bg-[#43340d] p-4 text-[#fff5c2] shadow-[6px_6px_0_0_#020817]">
-            <p className="text-xs font-black uppercase tracking-[0.28em]">Preview Mode</p>
-            <p className="mt-2 text-base leading-7">
-              This quest detail page is using preview content until the Supabase schema and seed data
-              are applied.
-            </p>
-          </section>
-        ) : null}
+  const { quest, completions } = data;
+  const rules = quest.rules
+    ? quest.rules
+        .split(/\r?\n/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : ["Do the quest cleanly in one real attempt."];
+  const proofIdeas = quest.proof_required
+    ? quest.proof_required
+        .split(/\r?\n/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : ["Show one clear image that proves the quest actually happened."];
 
-        <section className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="border-4 border-black bg-[#151a3d] p-6 shadow-[8px_8px_0_0_#020817]">
-            <p className="text-xs font-black uppercase tracking-[0.32em] text-[#00f5d4]">
-              Quest Detail
-            </p>
-            <h1 className="mt-4 text-3xl font-black uppercase tracking-[0.12em] text-white sm:text-5xl">
-              {quest.title}
-            </h1>
-            <p className="mt-4 max-w-2xl text-lg leading-8 text-[#ced8ff]">
-              {quest.description}
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <span
-                className={`border-2 px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${difficultyMeta[quest.difficulty].className}`}
-              >
-                {difficultyMeta[quest.difficulty].label}
-              </span>
-              <span
-                className={`border-2 px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${categoryMeta[quest.category].className}`}
-              >
-                {categoryMeta[quest.category].emoji} {categoryMeta[quest.category].label}
-              </span>
-              <span className="border-2 border-[#ffd84d] bg-[#43340d] px-3 py-2 text-xs font-black uppercase tracking-[0.14em] text-[#fff5c2]">
-                {formatXp(quest.xpReward)} XP
-              </span>
+  return (
+    <main className="min-h-screen bg-transparent px-4 py-8 text-[var(--text)] sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-8">
+        <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="cabinet-panel overflow-hidden p-0">
+            <div className="brick-pattern px-6 py-4 text-white">
+              <p className="font-display text-[0.6rem] uppercase tracking-[0.28em]">
+                Mission Briefing
+              </p>
             </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/feed"
-                className="border-2 border-[#00f5d4] bg-[#0c3840] px-4 py-3 text-sm font-black uppercase tracking-[0.16em] text-[#ddfffa] shadow-[4px_4px_0_0_#000000]"
-              >
-                Watch Similar Runs
-              </Link>
-              <Link
-                href={`/profile/${quest.submitter.handle}`}
-                className="border-2 border-[#ffd84d] bg-[#4b3a0e] px-4 py-3 text-sm font-black uppercase tracking-[0.16em] text-[#fff4c2] shadow-[4px_4px_0_0_#000000]"
-              >
-                Inspect Creator
-              </Link>
+            <div className="p-6">
+              <h1 className="font-display text-3xl leading-tight sm:text-5xl">{quest.title}</h1>
+              <p className="mt-4 max-w-2xl text-[1.05rem] leading-7 text-[var(--text-muted)] sm:text-[1.18rem]">
+                {quest.description}
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <span
+                  className={`border-[3px] px-3 py-2 text-xs font-display uppercase tracking-[0.16em] shadow-[4px_4px_0_0_#000] ${difficultyMeta[quest.difficulty].className}`}
+                >
+                  {difficultyMeta[quest.difficulty].label}
+                </span>
+                <span
+                  className={`border-[3px] px-3 py-2 text-xs font-display uppercase tracking-[0.16em] shadow-[4px_4px_0_0_#000] ${categoryMeta[quest.category].className}`}
+                >
+                  {categoryMeta[quest.category].emoji} {categoryMeta[quest.category].label}
+                </span>
+                <span className="border-[3px] border-black bg-[var(--accent-yellow)] px-3 py-2 text-xs font-display uppercase tracking-[0.16em] text-black shadow-[4px_4px_0_0_#000]">
+                  {formatXp(quest.xp_reward)} XP
+                </span>
+              </div>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/"
+                  className="btn-3d btn-secondary px-4 py-3 font-display text-[0.62rem] uppercase tracking-[0.16em]"
+                >
+                  Back Home
+                </Link>
+                <span className="border-[3px] border-black bg-[var(--surface-3)] px-4 py-3 font-display text-[0.62rem] uppercase tracking-[0.16em] shadow-[4px_4px_0_0_#000]">
+                  By {quest.submitted_by_user?.handle ?? "sidequest_ops"}
+                </span>
+              </div>
             </div>
           </div>
 
-          <aside className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-            <div className="border-4 border-black bg-[#151a3d] p-5 shadow-[6px_6px_0_0_#020817]">
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-                Time Estimate
+          <aside className="grid gap-4">
+            <div className="cabinet-panel-soft p-5">
+              <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+                Quest Status
               </p>
-              <p className="mt-3 text-3xl font-black text-white">{quest.timeEstimate}</p>
+              <p className="mt-3 text-[1.1rem] leading-7 text-[var(--text)]">
+                This quest is live. Finish it once, upload a proof photo, and lock your clear.
+              </p>
             </div>
-            <div className="border-4 border-black bg-[#151a3d] p-5 shadow-[6px_6px_0_0_#020817]">
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-                Completed
+            <div className="cabinet-panel-soft p-5">
+              <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+                Recent Attempts
               </p>
-              <p className="mt-3 text-3xl font-black text-white">{quest.completions}</p>
-            </div>
-            <div className="border-4 border-black bg-[#151a3d] p-5 shadow-[6px_6px_0_0_#020817]">
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-                Legit Rate
+              <p className="mt-3 text-[1.1rem] leading-7 text-[var(--text)]">
+                {completions.length === 0
+                  ? "You could be the first replay on this card."
+                  : `${completions.length} replay${completions.length === 1 ? "" : "s"} already on record.`}
               </p>
-              <p className="mt-3 text-3xl font-black text-[#44ff8b]">{quest.legitRate}%</p>
             </div>
           </aside>
         </section>
 
         <section className="grid gap-6 lg:grid-cols-[1fr_0.95fr]">
           <div className="grid gap-6">
-            <section className="border-4 border-black bg-[#151a3d] p-5 shadow-[6px_6px_0_0_#020817]">
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
+            <section className="cabinet-panel-soft p-5">
+              <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
                 Rules
               </p>
-              <ul className="mt-4 space-y-3 text-base leading-7 text-[#d5defe]">
-                {quest.rules.map((rule) => (
+              <ul className="mt-4 space-y-3 text-[1rem] leading-7 text-[var(--text)] sm:text-[1.08rem]">
+                {rules.map((rule) => (
                   <li key={rule}>- {rule}</li>
                 ))}
               </ul>
             </section>
 
-            <section className="border-4 border-black bg-[#151a3d] p-5 shadow-[6px_6px_0_0_#020817]">
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-                Proof Intel
+            <section className="cabinet-panel-soft p-5">
+              <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+                Proof Hints
               </p>
-              <ul className="mt-4 space-y-3 text-base leading-7 text-[#d5defe]">
-                {quest.proofIdeas.map((idea) => (
+              <ul className="mt-4 space-y-3 text-[1rem] leading-7 text-[var(--text)] sm:text-[1.08rem]">
+                {proofIdeas.map((idea) => (
                   <li key={idea}>- {idea}</li>
                 ))}
               </ul>
             </section>
 
-            <section className="border-4 border-black bg-[#151a3d] p-5 shadow-[6px_6px_0_0_#020817]">
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-                Rumor Mill
+            <section className="cabinet-panel-soft p-5">
+              <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+                Community Proof
               </p>
-              <p className="mt-4 text-lg leading-8 text-[#ced8ff]">{quest.rumor}</p>
+              {completions.length === 0 ? (
+                <p className="mt-4 text-[1.05rem] leading-7 text-[var(--text-muted)] sm:text-[1.15rem]">
+                  No one has posted a replay yet. First one gets the whole screen.
+                </p>
+              ) : (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {completions.map((completion) => (
+                    <article key={completion.id} className="cabinet-panel p-3 text-[var(--text)]">
+                      <div
+                        className="aspect-[4/3] border-[3px] border-black bg-[var(--surface-2)] bg-cover bg-center"
+                        style={{
+                          backgroundImage: completion.evidence_urls[0]
+                            ? `url("${completion.evidence_urls[0]}")`
+                            : undefined,
+                        }}
+                      />
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <p className="truncate text-sm font-display uppercase tracking-[0.14em] text-[var(--text)]">
+                          {completion.user.handle}
+                        </p>
+                        <span className="text-2xl">{completion.user.emoji}</span>
+                      </div>
+                      <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
+                        {completion.caption ?? "Replay posted without a caption."}
+                      </p>
+                      <p className="mt-3 text-xs font-display uppercase tracking-[0.16em] text-[var(--accent-red-dark)]">
+                        {proofVerdictLabel(completion.proof_verdict)}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 
           <QuestCompletionPanel
             questId={quest.id}
             questTitle={quest.title}
-            proofIdeas={quest.proofIdeas}
+            proofIdeas={proofIdeas}
           />
         </section>
       </div>

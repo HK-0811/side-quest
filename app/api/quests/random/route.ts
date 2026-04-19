@@ -5,79 +5,6 @@ import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/sup
 import { ApiRouteError, handleRouteError, jsonResponse, parseSearchParams } from "@/lib/server";
 import { randomQuestQuerySchema } from "@/lib/validators";
 
-const previewQuests = [
-  {
-    id: "preview-midnight-stair-sprint",
-    title: "Midnight Stair Sprint",
-    description: "Find a public staircase after dark and climb it twice without touching your phone.",
-    difficulty: "hard",
-    category: "physical",
-    xp_reward: 3200,
-    rules: "Two full climbs. No phone. One continuous run.",
-    proof_required: "Top-platform photo with the staircase visible behind you.",
-    submitter_handle: "rocket_ritu",
-  },
-  {
-    id: "preview-map-your-mood",
-    title: "Map Your Mood",
-    description: "Draw your current mood as a fake city map with districts, hazards, and one safe place.",
-    difficulty: "easy",
-    category: "mental",
-    xp_reward: 240,
-    rules: "Include at least three labeled districts and one route between them.",
-    proof_required: "Photo of the final map with one close-up of the best district name.",
-    submitter_handle: "glitch_guru",
-  },
-  {
-    id: "preview-park-route",
-    title: "Random Park Route",
-    description: "Let a coin flip decide every turn during a fifteen-minute walk through a park.",
-    difficulty: "medium",
-    category: "adventure",
-    xp_reward: 1120,
-    rules: "Follow the coin. No taking the obvious route on purpose.",
-    proof_required: "Wide photo with your endpoint and one detail from the route.",
-    submitter_handle: "mossboss",
-  },
-  {
-    id: "preview-pocket-library-poem",
-    title: "Pocket Library Poem",
-    description: "Write a four-line poem inspired by the first random book cover you see in a library.",
-    difficulty: "easy",
-    category: "creative",
-    xp_reward: 180,
-    rules: "No changing the first book once you commit.",
-    proof_required: "Photo of the poem next to the source book cover.",
-    submitter_handle: "inkbyte",
-  },
-  {
-    id: "preview-compliment-stranger-shoes",
-    title: "Compliment Stranger Shoes",
-    description: "Start a short, kind conversation by complimenting a stranger's shoes.",
-    difficulty: "medium",
-    category: "social",
-    xp_reward: 870,
-    rules: "The compliment must be real and start a genuine exchange.",
-    proof_required: "Caption describing the conversation and a contextual street or cafe shot.",
-    submitter_handle: "foxmode",
-  },
-] as const;
-
-function getPreviewQuest(filters: { difficulty?: string; category?: string }) {
-  const matches = previewQuests.filter((quest) => {
-    const difficultyMatch = !filters.difficulty || quest.difficulty === filters.difficulty;
-    const categoryMatch = !filters.category || quest.category === filters.category;
-
-    return difficultyMatch && categoryMatch;
-  });
-
-  if (matches.length === 0) {
-    return null;
-  }
-
-  return matches[Math.floor(Math.random() * matches.length)] ?? null;
-}
-
 export async function GET(request: NextRequest) {
   try {
     const query = parseSearchParams(request, randomQuestQuerySchema);
@@ -105,7 +32,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (!count) {
-      return jsonResponse({ quest: getPreviewQuest(query) });
+      return jsonResponse({ quest: null });
     }
 
     const randomOffset = Math.floor(Math.random() * count);
@@ -152,24 +79,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const mappedQuest = mapQuestWithSubmitter(quest);
-
     return jsonResponse({
       quest: {
-        ...mappedQuest,
+        ...mapQuestWithSubmitter(quest),
         times_shown: quest.times_shown + 1,
-        submitter_handle: mappedQuest.submitted_by_user?.handle ?? "system",
       },
     });
   } catch (error) {
-    if (
-      error instanceof ApiRouteError &&
-      (error.code === "QUEST_COUNT_FAILED" || error.code === "QUEST_LOOKUP_FAILED")
-    ) {
-      const query = parseSearchParams(request, randomQuestQuerySchema);
-      return jsonResponse({ quest: getPreviewQuest(query) });
-    }
-
     return handleRouteError(error);
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { QUEST_WITH_SUBMITTER_SELECT, type RawQuestWithSubmitter, mapQuestWithSubmitter } from "@/lib/db";
+import { reviewQuestDraft } from "@/lib/openai";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase";
 import {
   ApiRouteError,
@@ -70,20 +71,39 @@ export async function POST(request: NextRequest) {
     const body = await parseJsonBody(request, createQuestSchema);
     const adminClient = createSupabaseAdminClient();
 
-    const insertPayload = {
+    const review = await reviewQuestDraft({
       title: body.title,
       description: body.description,
       difficulty: body.difficulty,
       category: body.category,
-      xp_reward: body.xp_reward,
-      submitted_by: user.id,
-      ...(body.rules ? { rules: body.rules } : {}),
-      ...(body.proof_required ? { proof_required: body.proof_required } : {}),
-    };
+      xpReward: body.xp_reward,
+      rules: body.rules ?? null,
+      proofRequired: body.proof_required ?? null,
+    });
+
+    const questStatus =
+      review.verdict === "approved"
+        ? "approved"
+        : "rejected";
 
     const { data, error } = await adminClient
       .from("quests")
-      .insert(insertPayload)
+      .insert({
+        title: body.title,
+        description: body.description,
+        difficulty: body.difficulty,
+        category: body.category,
+        xp_reward: body.xp_reward,
+        submitted_by: user.id,
+        status: questStatus,
+        rules: body.rules ?? null,
+        proof_required: body.proof_required ?? null,
+        intake_verdict: review.verdict,
+        intake_reason: review.reason,
+        intake_confidence: review.confidence,
+        intake_model: review.model,
+        intake_checked_at: new Date().toISOString(),
+      })
       .select(QUEST_WITH_SUBMITTER_SELECT)
       .single();
 

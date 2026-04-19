@@ -1,5 +1,14 @@
+import { notFound } from "next/navigation";
+
+import {
+  COMPLETION_FEED_SELECT,
+  type RawCompletionFeedRow,
+  mapCompletionFeedRow,
+} from "@/lib/db";
+import { createSupabaseServerClient } from "@/lib/supabase";
+import type { CompletionStatus, QuestCategory } from "@/lib/types";
+
 import type {
-  CompletionStatus,
   FeedCategory,
   QuestDifficulty,
 } from "@/components/feed/types";
@@ -38,160 +47,178 @@ export type ProfileData = {
   recentCompletions: ProfileCompletion[];
 };
 
-const profiles: Record<string, ProfileData> = {
-  rocket_ritu: {
-    handle: "rocket_ritu",
-    emoji: "🚀",
-    title: "Stairwell Destroyer",
-    rank: 1,
-    totalXp: 28420,
-    verifiedQuests: 19,
-    pendingQuests: 2,
-    streakDays: 12,
-    legitRate: 86,
-    favoriteCategory: "physical",
-    bio: "Collects elevation changes, skyline photos, and self-inflicted cardio quests.",
-    nextMilestone: "30,000 XP and the city-night legend badge.",
-    badges: [
-      {
-        label: "Night Runner",
-        description: "Five verified quests completed after dark.",
-      },
-      {
-        label: "Proof Pack Pro",
-        description: "Average of 8+ legit votes across recent runs.",
-      },
-      {
-        label: "Boss Fight Energy",
-        description: "Hard quests make up most of this profile's XP.",
-      },
-    ],
-    recentCompletions: [
-      {
-        id: "cmp_neon_stairs",
-        questId: "midnight-stair-sprint",
-        questTitle: "Midnight Stair Sprint",
-        category: "physical",
-        difficulty: "hard",
-        xpAwarded: 3200,
-        status: "verified",
-        submittedAt: "2026-04-18T17:10:00.000Z",
-        note: "Destroyed the second lap and still smiled in the photo.",
-      },
-      {
-        id: "cmp_rooftop_loop",
-        questId: "rooftop-loop-dare",
-        questTitle: "Rooftop Loop Dare",
-        category: "adventure",
-        difficulty: "hard",
-        xpAwarded: 2800,
-        status: "verified",
-        submittedAt: "2026-04-16T19:00:00.000Z",
-        note: "Wind nearly stole the paper checklist.",
-      },
-      {
-        id: "cmp_breakfast_burpees",
-        questId: "sunrise-burpee-broadcast",
-        questTitle: "Sunrise Burpee Broadcast",
-        category: "physical",
-        difficulty: "medium",
-        xpAwarded: 960,
-        status: "pending",
-        submittedAt: "2026-04-15T01:50:00.000Z",
-        note: "Still waiting on enough legit votes to cash out.",
-      },
-    ],
-  },
-  foxmode: {
-    handle: "foxmode",
-    emoji: "🦊",
-    title: "Street Charisma Unit",
-    rank: 2,
-    totalXp: 25110,
-    verifiedQuests: 23,
-    pendingQuests: 1,
-    streakDays: 9,
-    legitRate: 89,
-    favoriteCategory: "social",
-    bio: "Finds conversation starters in places most people avoid eye contact.",
-    nextMilestone: "Unlock the silver megaphone title at 26,000 XP.",
-    badges: [
-      {
-        label: "Cold Open",
-        description: "Started ten conversations from zero context.",
-      },
-      {
-        label: "Crowd Favorite",
-        description: "Top comment magnet for three weeks running.",
-      },
-      {
-        label: "No Script Needed",
-        description: "Completed five social quests without repeat prompts.",
-      },
-    ],
-    recentCompletions: [
-      {
-        id: "cmp_bus_stop_chat",
-        questId: "compliment-stranger-shoes",
-        questTitle: "Compliment Stranger Shoes",
-        category: "social",
-        difficulty: "medium",
-        xpAwarded: 870,
-        status: "verified",
-        submittedAt: "2026-04-18T11:25:00.000Z",
-        note: "Pulled coffee recommendations out of a shoe compliment.",
-      },
-      {
-        id: "cmp_station_interview",
-        questId: "ask-for-local-secret",
-        questTitle: "Ask For A Local Secret",
-        category: "social",
-        difficulty: "hard",
-        xpAwarded: 1900,
-        status: "verified",
-        submittedAt: "2026-04-14T18:10:00.000Z",
-        note: "Got directions to a hidden tea stall.",
-      },
-    ],
-  },
-};
+function deriveFavoriteCategory(categories: QuestCategory[]): FeedCategory {
+  const counts = new Map<QuestCategory, number>();
 
-function humanizeHandle(handle: string) {
-  return handle
-    .split("_")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  for (const category of categories) {
+    counts.set(category, (counts.get(category) ?? 0) + 1);
+  }
+
+  return (
+    [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] ??
+    "adventure"
+  );
 }
 
-export function getProfileData(handle: string): ProfileData {
-  const existing = profiles[handle];
+function deriveStreakDays(dates: string[]): number {
+  const days = [...new Set(dates.map((value) => value.slice(0, 10)))].sort().reverse();
 
-  if (existing) {
-    return existing;
+  if (days.length === 0) {
+    return 0;
+  }
+
+  let streak = 0;
+  let cursor = new Date(`${days[0]}T00:00:00.000Z`);
+
+  for (const day of days) {
+    const current = new Date(`${day}T00:00:00.000Z`);
+
+    if (current.getTime() === cursor.getTime()) {
+      streak += 1;
+      cursor = new Date(cursor.getTime() - 24 * 60 * 60 * 1000);
+      continue;
+    }
+
+    break;
+  }
+
+  return streak;
+}
+
+function deriveTitle(category: FeedCategory, totalXp: number): string {
+  if (totalXp >= 10_000) {
+    return {
+      adventure: "Route Boss",
+      creative: "Cabinet Author",
+      mental: "Mind Cartographer",
+      physical: "Combo Crusher",
+      social: "Crowd Magnet",
+    }[category];
   }
 
   return {
-    handle,
-    emoji: "🧩",
-    title: "Unranked Challenger",
-    rank: 999,
-    totalXp: 0,
-    verifiedQuests: 0,
-    pendingQuests: 0,
-    streakDays: 0,
-    legitRate: 0,
-    favoriteCategory: "adventure",
-    bio: `${humanizeHandle(
-      handle,
-    )} has not been synced from the real profile API yet.`,
-    nextMilestone: "First verified quest unlocks the board.",
-    badges: [
-      {
-        label: "Fresh Save",
-        description: "Profile shell is live and waiting for real completions.",
-      },
-    ],
-    recentCompletions: [],
+    adventure: "Map Scout",
+    creative: "Idea Runner",
+    mental: "Puzzle Rookie",
+    physical: "Arcade Sprinter",
+    social: "Talk Trigger",
+  }[category];
+}
+
+function deriveBadges(
+  verifiedQuests: number,
+  streakDays: number,
+  favoriteCategory: FeedCategory,
+): ProfileBadge[] {
+  const badges: ProfileBadge[] = [];
+
+  if (verifiedQuests >= 1) {
+    badges.push({
+      label: "First Clear",
+      description: "Posted at least one scored replay to the board.",
+    });
+  }
+
+  if (streakDays >= 3) {
+    badges.push({
+      label: "On A Run",
+      description: "Stacked proof across multiple consecutive days.",
+    });
+  }
+
+  badges.push({
+    label: `${favoriteCategory[0]!.toUpperCase()}${favoriteCategory.slice(1)} Main`,
+    description: `Most of this player card leans toward ${favoriteCategory} missions.`,
+  });
+
+  return badges;
+}
+
+function deriveBio(handle: string, favoriteCategory: FeedCategory): string {
+  return {
+    adventure: `${handle} treats normal routes like secret map expansions.`,
+    creative: `${handle} keeps turning ordinary moments into little artifacts.`,
+    mental: `${handle} plays best when the quest gets weird and specific.`,
+    physical: `${handle} likes proof that looks sweaty, direct, and undeniable.`,
+    social: `${handle} keeps using strangers and stories as part of the game board.`,
+  }[favoriteCategory];
+}
+
+function deriveNextMilestone(totalXp: number): string {
+  const nextStep = Math.ceil((totalXp + 1_000) / 1_000) * 1_000;
+  return `Hit ${new Intl.NumberFormat("en-US").format(nextStep)} XP to sharpen this player card further.`;
+}
+
+export async function getProfileData(handle: string): Promise<ProfileData> {
+  const supabase = createSupabaseServerClient();
+  const { data: user, error: userError } = await supabase
+    .from("users")
+    .select("*")
+    .eq("handle", handle)
+    .maybeSingle();
+
+  if (userError) {
+    throw new Error(userError.message);
+  }
+
+  if (!user) {
+    notFound();
+  }
+
+  const [{ data: leaderboard, error: leaderboardError }, { data: completionRows, error: completionError }] =
+    await Promise.all([
+      supabase.from("leaderboard").select("*").eq("id", user.id).maybeSingle(),
+      supabase
+        .from("completions")
+        .select(COMPLETION_FEED_SELECT)
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .range(0, 19),
+    ]);
+
+  if (leaderboardError) {
+    throw new Error(leaderboardError.message);
+  }
+
+  if (completionError) {
+    throw new Error(completionError.message);
+  }
+
+  const completions = ((completionRows ?? []) as RawCompletionFeedRow[]).map((row) =>
+    mapCompletionFeedRow(row),
+  );
+  const favoriteCategory = deriveFavoriteCategory(completions.map((item) => item.quest.category));
+  const streakDays = deriveStreakDays(completions.map((item) => item.created_at));
+  const totalVotes = completions.reduce((total, item) => total + item.legit_votes + item.sus_votes, 0);
+  const totalLegitVotes = completions.reduce((total, item) => total + item.legit_votes, 0);
+  const legitRate = totalVotes === 0 ? 0 : Math.round((totalLegitVotes / totalVotes) * 100);
+  const verifiedQuests = completions.filter((item) => item.xp_awarded > 0).length;
+  const pendingQuests = completions.filter((item) => item.status === "pending").length;
+
+  return {
+    handle: user.handle,
+    emoji: user.emoji,
+    title: deriveTitle(favoriteCategory, leaderboard?.total_xp ?? user.total_xp),
+    rank: leaderboard?.rank ?? 999,
+    totalXp: leaderboard?.total_xp ?? user.total_xp,
+    verifiedQuests,
+    pendingQuests,
+    streakDays,
+    legitRate,
+    favoriteCategory,
+    bio: deriveBio(user.handle, favoriteCategory),
+    nextMilestone: deriveNextMilestone(leaderboard?.total_xp ?? user.total_xp),
+    badges: deriveBadges(verifiedQuests, streakDays, favoriteCategory),
+    recentCompletions: completions.map((item) => ({
+      id: item.id,
+      questId: item.quest.id,
+      questTitle: item.quest.title,
+      category: item.quest.category,
+      difficulty: item.quest.difficulty,
+      xpAwarded: item.xp_awarded || item.quest.xp_reward,
+      status: item.status,
+      submittedAt: item.created_at,
+      note: item.caption ?? "Replay posted without a caption.",
+    })),
   };
 }

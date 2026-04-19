@@ -16,20 +16,20 @@ export function CategoryFilter({
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p
-            className="text-[10px] uppercase tracking-[0.3em] text-[#8A92C4]"
+            className="text-[10px] uppercase tracking-[0.3em] text-[var(--accent-red-dark)]"
             style={{ fontFamily: displayFont }}
           >
-            Quest Type
+            Zone Picker
           </p>
-          <h2 className="mt-2 text-lg text-white" style={{ fontFamily: displayFont }}>
-            Narrow the generator
+          <h2 className="mt-2 text-lg text-[var(--text)]" style={{ fontFamily: displayFont }}>
+            Choose the vibe
           </h2>
         </div>
         <p
-          className="max-w-[20rem] text-left text-[1.1rem] leading-[0.95] text-[#C7CDF5] sm:text-right sm:text-[1.45rem] sm:leading-none"
+          className="max-w-[20rem] text-left text-[1rem] leading-7 text-[var(--text-muted)] sm:text-right sm:text-[1.08rem]"
           style={{ fontFamily: bodyFont }}
         >
-          No auth, no sync. Your filters stay on-device for this session only.
+          Pick the kind of trouble you want the cabinet to deal you.
         </p>
       </div>
 
@@ -37,7 +37,7 @@ export function CategoryFilter({
         {categoryOptions.map((option) => {
           const isActive = option.value === value;
           const iconClass =
-            option.value === "all" ? "text-[#DCE1FF]" : categoryMeta[option.value].accentClass;
+            option.value === "all" ? "text-[var(--text)]" : categoryMeta[option.value].accentClass;
           const Icon = option.value === "all" ? null : categoryMeta[option.value].icon;
 
           return (
@@ -45,13 +45,13 @@ export function CategoryFilter({
               key={option.value}
               type="button"
               onClick={() => onChange(option.value)}
-              className={`flex items-center gap-3 border-4 px-4 py-3 text-left transition ${
+              className={`flex items-center gap-3 border-[4px] px-4 py-3 text-left transition ${
                 isActive
-                  ? `${option.tone} bg-[#1B2351] shadow-[4px_4px_0_0_#050816]`
-                  : "border-[#2D3675] bg-[#0D1334] text-[#BFC6F8] hover:bg-[#17204A]"
+                  ? `${option.tone} shadow-[4px_4px_0_0_#000]`
+                  : "border-black bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-3)]"
               }`}
             >
-              <div className={`grid h-10 w-10 place-items-center border-2 border-current ${iconClass}`}>
+              <div className={`grid h-10 w-10 place-items-center border-[3px] border-current ${iconClass}`}>
                 {Icon ? <Icon className="h-5 w-5" /> : <span className="text-xs">ALL</span>}
               </div>
               <div className="min-w-0">
@@ -62,10 +62,12 @@ export function CategoryFilter({
                   {option.label}
                 </span>
                 <span
-                  className="mt-1 block truncate text-[1.1rem] leading-[0.95] text-[#DCE1FF] sm:text-[1.35rem] sm:leading-none"
+                  className="mt-1 block truncate text-[1rem] leading-7 text-[var(--text-muted)] sm:text-[1.08rem]"
                   style={{ fontFamily: bodyFont }}
                 >
-                  {option.value === "all" ? "Anything approved in the pool." : `Focus on ${option.label.toLowerCase()} quests.`}
+                  {option.value === "all"
+                    ? "Dealer's choice. Let the cabinet surprise you."
+                    : `Lean hard into ${option.label.toLowerCase()} energy.`}
                 </span>
               </div>
             </button>

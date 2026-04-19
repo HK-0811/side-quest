@@ -98,7 +98,7 @@ export function getQuestDetail(id: string): QuestDetail {
     id,
     title: humanizeId(id),
     description:
-      "A locally staged quest detail page. Plug a real quest record into this shape and the route will render it without structural changes.",
+      "A fresh cabinet mission with enough blank space for your own interpretation.",
     difficulty: "medium",
     category: "adventure",
     xpReward: 900,
@@ -121,6 +121,6 @@ export function getQuestDetail(id: string): QuestDetail {
     completions: 0,
     legitRate: 0,
     rumor:
-      "Freshly generated record: this is where the real quest API response can slot in.",
+      "Nobody has cleared this one yet, which is exactly why it feels dangerous.",
   };
 }

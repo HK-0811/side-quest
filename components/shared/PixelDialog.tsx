@@ -56,7 +56,7 @@ export function PixelDialog({
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center sm:p-6">
       <button
         aria-hidden="true"
-        className="absolute inset-0 bg-[rgba(3,7,20,0.86)] backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[rgba(92,148,252,0.55)] backdrop-blur-[2px]"
         onClick={() => dismissible && onOpenChange?.(false)}
         type="button"
       />
@@ -66,25 +66,25 @@ export function PixelDialog({
         aria-labelledby={titleId}
         aria-modal="true"
         className={cn(
-          "relative z-10 my-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto border-[4px] border-[var(--border-strong)] bg-[linear-gradient(180deg,rgba(28,35,82,0.98),rgba(9,13,33,1))] text-[var(--text)] [box-shadow:12px_12px_0_rgba(0,0,0,0.72)]",
+          "relative z-10 my-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto border-[4px] border-black bg-[var(--surface)] text-[var(--text)] [box-shadow:12px_12px_0_rgba(0,0,0,1)]",
           className,
         )}
         role="dialog"
       >
-        <div className="absolute inset-x-0 top-0 h-2 bg-[linear-gradient(90deg,var(--accent-yellow),var(--accent-cyan),var(--accent-pink))]" />
+        <div className="absolute inset-x-0 top-0 h-3 bg-[linear-gradient(90deg,var(--accent-red),var(--accent-yellow),var(--accent-blue))]" />
 
-        <div className="flex items-start justify-between gap-4 border-b-[4px] border-[var(--border)] px-4 pb-4 pt-6 sm:px-6">
+        <div className="brick-pattern relative flex items-start justify-between gap-4 border-b-[4px] border-black px-4 pb-4 pt-6 sm:px-6">
           <div className="space-y-2">
             <h2
               id={titleId}
-              className="font-display text-[0.78rem] uppercase tracking-[0.18em] text-[var(--accent-yellow)] sm:text-[0.92rem]"
+              className="font-display text-[0.92rem] uppercase tracking-[0.18em] text-white sm:text-[1.05rem]"
             >
               {title}
             </h2>
             {description ? (
               <p
                 id={descriptionId}
-                className="max-w-2xl font-body text-[1.45rem] leading-[1.05] text-[var(--text-muted)] sm:text-[1.75rem]"
+                className="max-w-2xl font-body text-[1.05rem] leading-7 text-white/90 sm:text-[1.15rem]"
               >
                 {description}
               </p>
@@ -94,7 +94,7 @@ export function PixelDialog({
           {dismissible ? (
             <button
               aria-label="Close dialog"
-              className="border-[4px] border-[var(--accent-pink)] bg-[rgba(255,79,216,0.14)] px-3 py-2 font-display text-[0.62rem] uppercase tracking-[0.18em] text-[var(--accent-pink)] [box-shadow:4px_4px_0_rgba(255,79,216,0.2)]"
+              className="btn-3d btn-secondary px-3 py-2 font-display text-[0.62rem] uppercase tracking-[0.18em]"
               onClick={() => onOpenChange?.(false)}
               type="button"
             >

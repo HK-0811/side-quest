@@ -13,6 +13,8 @@ export const SIDEQUEST_STORAGE_KEYS = {
 
 export const HANDLE_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let cachedIdentityRaw: string | null | undefined;
+let cachedIdentityValue: StoredIdentity | null = null;
 
 export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
@@ -61,6 +63,11 @@ function canUseLocalStorage(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
+function updateIdentityCache(raw: string | null | undefined, identity: StoredIdentity | null) {
+  cachedIdentityRaw = raw;
+  cachedIdentityValue = identity;
+}
+
 export function getStoredIdentity(): StoredIdentity | null {
   if (!canUseLocalStorage()) {
     return null;
@@ -68,7 +75,12 @@ export function getStoredIdentity(): StoredIdentity | null {
 
   const rawIdentity = window.localStorage.getItem(SIDEQUEST_STORAGE_KEYS.user);
 
+  if (rawIdentity === cachedIdentityRaw) {
+    return cachedIdentityValue;
+  }
+
   if (!rawIdentity) {
+    updateIdentityCache(rawIdentity, null);
     return null;
   }
 
@@ -76,6 +88,7 @@ export function getStoredIdentity(): StoredIdentity | null {
     const parsedIdentity = JSON.parse(rawIdentity) as unknown;
 
     if (isStoredIdentity(parsedIdentity)) {
+      updateIdentityCache(rawIdentity, parsedIdentity);
       return parsedIdentity;
     }
   } catch {
@@ -99,9 +112,11 @@ export function getStoredIdentity(): StoredIdentity | null {
     };
 
     setStoredIdentity(legacyIdentity);
+    updateIdentityCache(JSON.stringify(legacyIdentity), legacyIdentity);
     return legacyIdentity;
   }
 
+  updateIdentityCache(rawIdentity, null);
   return null;
 }
 
@@ -124,10 +139,13 @@ export function setStoredIdentity(identity: StoredIdentity): void {
     return;
   }
 
-  window.localStorage.setItem(SIDEQUEST_STORAGE_KEYS.user, JSON.stringify(identity));
+  const rawIdentity = JSON.stringify(identity);
+
+  window.localStorage.setItem(SIDEQUEST_STORAGE_KEYS.user, rawIdentity);
   window.localStorage.setItem(SIDEQUEST_STORAGE_KEYS.userId, identity.id);
   window.localStorage.setItem(SIDEQUEST_STORAGE_KEYS.handle, identity.handle);
   window.localStorage.setItem(SIDEQUEST_STORAGE_KEYS.emoji, identity.emoji);
+  updateIdentityCache(rawIdentity, identity);
   window.dispatchEvent(new CustomEvent<StoredIdentity>(SIDEQUEST_USER_EVENT, { detail: identity }));
 }
 
@@ -140,6 +158,7 @@ export function clearStoredIdentity(): void {
   window.localStorage.removeItem(SIDEQUEST_STORAGE_KEYS.userId);
   window.localStorage.removeItem(SIDEQUEST_STORAGE_KEYS.handle);
   window.localStorage.removeItem(SIDEQUEST_STORAGE_KEYS.emoji);
+  updateIdentityCache(null, null);
   window.dispatchEvent(new CustomEvent(SIDEQUEST_USER_EVENT));
 }
 

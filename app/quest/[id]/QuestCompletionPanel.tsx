@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import Image from "next/image";
+import { useEffect, useState, useTransition } from "react";
 
 import { ApiClientError, apiPost, uploadEvidence } from "@/lib/api";
-import { getStoredIdentity } from "@/lib/identity";
+import { clearStoredIdentity, getStoredIdentity } from "@/lib/identity";
 
 type QuestCompletionPanelProps = {
   questId: string;
@@ -14,11 +15,11 @@ type QuestCompletionPanelProps = {
 type FilePreview = {
   name: string;
   sizeLabel: string;
+  previewUrl: string;
 };
 
 type SubmissionState = {
   caption: string;
-  completionId: string;
   files: FilePreview[];
 };
 
@@ -30,12 +31,6 @@ function formatFileSize(bytes: number) {
   }
 
   return `${(kilobytes / 1024).toFixed(1)} MB`;
-}
-
-function sleep(milliseconds: number) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, milliseconds);
-  });
 }
 
 export function QuestCompletionPanel({
@@ -50,11 +45,20 @@ export function QuestCompletionPanel({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  useEffect(() => {
+    return () => {
+      files.forEach((file) => {
+        URL.revokeObjectURL(file.previewUrl);
+      });
+    };
+  }, [files]);
+
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const nextSelectedFiles = Array.from(event.target.files ?? []);
     const nextFiles = nextSelectedFiles.map((file) => ({
       name: file.name,
       sizeLabel: formatFileSize(file.size),
+      previewUrl: URL.createObjectURL(file),
     }));
 
     setSelectedFiles(nextSelectedFiles);
@@ -74,15 +78,16 @@ export function QuestCompletionPanel({
       const identity = getStoredIdentity();
 
       if (!identity) {
-        setFeedback("Pick a handle first. Completion uploads need your player tag.");
+        setFeedback("Create a player tag first so the proof has an owner.");
         return;
       }
 
       try {
-        const uploads = await Promise.all(selectedFiles.map((file) => uploadEvidence(file, identity)));
-        const response = await apiPost<{
-          completion: { id: string };
-        }>("/api/completions", {
+        const uploads = await Promise.all(
+          selectedFiles.map((file) => uploadEvidence(file, identity)),
+        );
+
+        await apiPost("/api/completions", {
           quest_id: questId,
           evidence_urls: uploads.map((upload) => upload.url),
           caption,
@@ -90,50 +95,56 @@ export function QuestCompletionPanel({
 
         setSubmitted({
           caption,
-          completionId: response.completion.id,
           files,
         });
-        setFeedback("Completion submitted. The crowd can vote on it now.");
+        setSelectedFiles([]);
+        setFiles([]);
+        setCaption("");
+        setFeedback("Replay posted to the community wall.");
       } catch (error) {
-        if (
-          error instanceof ApiClientError &&
-          (error.code === "UNKNOWN_USER" || error.code === "USER_REQUIRED" || error.status >= 500)
-        ) {
-          await sleep(300);
-          setSubmitted({
-            caption,
-            completionId: `preview_${questId}`,
-            files,
-          });
-          setFeedback("Backend preview mode: proof packet staged locally until the Supabase schema is applied.");
+        if (error instanceof ApiClientError) {
+          if (error.code === "UNKNOWN_USER" || error.code === "USER_REQUIRED") {
+            clearStoredIdentity();
+            setFeedback("Your player tag expired from an older build. Pick a fresh tag and post again.");
+            return;
+          }
+
+          if (error.code === "DUPLICATE_COMPLETION") {
+            setFeedback("You have already submitted proof for this quest.");
+            return;
+          }
+
+          setFeedback(error.message);
           return;
         }
 
-        setFeedback(error instanceof Error ? error.message : "Completion submission failed.");
+        setFeedback("The replay upload failed. Try again.");
       }
     });
   }
 
   return (
-    <section className="border-4 border-black bg-[#151a3d] p-5 text-white shadow-[6px_6px_0_0_#020817]">
-      <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-        I Did This
+    <section className="cabinet-panel p-5 text-[var(--text)]">
+      <p className="text-xs font-display uppercase tracking-[0.28em] text-[var(--accent-red-dark)]">
+        Upload Proof
       </p>
-      <h2 className="mt-4 text-2xl font-black uppercase tracking-[0.1em] text-white">
-        Upload Your Proof Packet
+      <h2 className="mt-4 font-display text-2xl uppercase tracking-[0.08em] text-[var(--text)]">
+        Post Your Clear
       </h2>
-      <p className="mt-3 text-base leading-7 text-[#ced8ff]">
-        This form is ready for the future `/api/completions` and upload flow. For
-        now it validates the shape and stages the submission locally.
+      <p className="mt-3 text-base leading-7 text-[var(--text-muted)]">
+        Upload one or more images that prove you finished the quest.
+      </p>
+      <p className="mt-2 text-sm uppercase tracking-[0.12em] text-[var(--accent-red-dark)]">
+        One clear per player for this quest.
       </p>
 
-      <div className="mt-5 border-2 border-[#2c3674] bg-[#0d1230] p-4">
-        <p className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
-          Proof Cues
+      <div className="mt-5 border-[3px] border-black bg-[var(--surface-2)] p-4">
+        <p className="text-xs font-display uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+          Proof Checklist
         </p>
-        <ul className="mt-3 space-y-2 text-sm leading-7 text-[#d5defe]">
+        <ul className="mt-3 space-y-2 text-sm leading-7 text-[var(--text)]">
           {proofIdeas.map((item) => (
-            <li key={item}>• {item}</li>
+            <li key={item}>- {item}</li>
           ))}
         </ul>
       </div>
@@ -142,7 +153,7 @@ export function QuestCompletionPanel({
         <div className="grid gap-2">
           <label
             htmlFor="evidence-files"
-            className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
+            className="text-xs font-display uppercase tracking-[0.24em] text-[var(--accent-red-dark)]"
           >
             Photos
           </label>
@@ -152,7 +163,7 @@ export function QuestCompletionPanel({
             multiple
             accept="image/png,image/jpeg,image/webp"
             onChange={handleFileChange}
-            className="w-full border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-sm text-[#d5defe] file:mr-4 file:border-2 file:border-black file:bg-[#ffd84d] file:px-3 file:py-2 file:text-xs file:font-black file:uppercase file:tracking-[0.14em] file:text-[#231b06]"
+            className="w-full border-[4px] border-black bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--text)] file:mr-4 file:border-[3px] file:border-black file:bg-[var(--accent-yellow)] file:px-3 file:py-2 file:font-display file:text-xs file:uppercase file:tracking-[0.14em] file:text-black"
           />
         </div>
 
@@ -160,11 +171,21 @@ export function QuestCompletionPanel({
           <div className="grid gap-3">
             {files.map((file) => (
               <div
-                key={file.name}
-                className="flex flex-col items-start gap-2 border-2 border-[#2c3674] bg-[#0d1230] px-4 py-3 text-sm text-[#edf1ff] sm:flex-row sm:items-center sm:justify-between"
+                key={`${file.name}-${file.sizeLabel}`}
+                className="grid gap-3 border-[3px] border-black bg-[var(--surface-3)] p-3 text-sm text-[var(--text)] sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:items-center"
               >
-                <span className="min-w-0 flex-1 break-all sm:truncate">{file.name}</span>
-                <span className="shrink-0">{file.sizeLabel}</span>
+                <Image
+                  alt={file.name}
+                  className="h-20 w-full border-[3px] border-black object-cover sm:w-20"
+                  src={file.previewUrl}
+                  unoptimized
+                  width={96}
+                  height={96}
+                />
+                <span className="min-w-0 break-all sm:truncate">{file.name}</span>
+                <span className="shrink-0 font-display text-[0.62rem] uppercase tracking-[0.12em]">
+                  {file.sizeLabel}
+                </span>
               </div>
             ))}
           </div>
@@ -173,7 +194,7 @@ export function QuestCompletionPanel({
         <div className="grid gap-2">
           <label
             htmlFor="completion-caption"
-            className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
+            className="text-xs font-display uppercase tracking-[0.24em] text-[var(--accent-red-dark)]"
           >
             Caption
           </label>
@@ -183,37 +204,49 @@ export function QuestCompletionPanel({
             value={caption}
             onChange={(event) => setCaption(event.target.value)}
             placeholder={`What happened during "${questTitle}"?`}
-            className="border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-base text-white outline-none placeholder:text-[#7384c9] focus:border-[#00f5d4]"
+            className="pixel-input min-h-32 resize-y"
           />
         </div>
 
         <button
           type="submit"
           disabled={isPending}
-          className="border-2 border-[#ffd84d] bg-[#4b3a0e] px-4 py-4 text-sm font-black uppercase tracking-[0.18em] text-[#fff4c2] shadow-[4px_4px_0_0_#000000] disabled:cursor-not-allowed disabled:opacity-70"
+          className="btn-3d btn-primary px-4 py-4 font-display text-sm uppercase tracking-[0.18em] disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isPending ? "Staging Submission..." : "Submit Completion"}
+          {isPending ? "Posting Replay..." : "Post Replay"}
         </button>
       </form>
 
       {submitted ? (
-        <div className="mt-5 border-4 border-black bg-[#103723] p-4 text-[#e8fff1] shadow-[4px_4px_0_0_#020817]">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#9ef8ba]">
-            Packet Ready
+        <div className="mt-5 border-[4px] border-black bg-[var(--accent-yellow)] p-4 text-black shadow-[4px_4px_0_0_#000]">
+          <p className="text-xs font-display uppercase tracking-[0.24em]">
+            Replay Posted
           </p>
           <p className="mt-3 text-base leading-7">
-            Completion <strong>{submitted.completionId}</strong> is staged with{" "}
-            <strong>{submitted.files.length}</strong> file(s).
+            <strong>{questTitle}</strong> is now on the community wall with{" "}
+            <strong>{submitted.files.length}</strong> proof{" "}
+            {submitted.files.length === 1 ? "image" : "images"}.
           </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {submitted.files.map((file) => (
+              <Image
+                key={`${file.name}-${file.sizeLabel}`}
+                alt={file.name}
+                className="h-32 w-full border-[3px] border-black object-cover"
+                src={file.previewUrl}
+                unoptimized
+                width={320}
+                height={160}
+              />
+            ))}
+          </div>
           {submitted.caption ? (
-            <p className="mt-3 text-sm text-[#d6ffe4]">
-              &ldquo;{submitted.caption}&rdquo;
-            </p>
+            <p className="mt-3 text-sm leading-6">&ldquo;{submitted.caption}&rdquo;</p>
           ) : null}
         </div>
       ) : null}
       {feedback ? (
-        <p className="mt-4 text-xs uppercase tracking-[0.16em] text-[#ffb9c6]">{feedback}</p>
+        <p className="mt-4 text-sm leading-6 text-[var(--accent-red-dark)]">{feedback}</p>
       ) : null}
     </section>
   );

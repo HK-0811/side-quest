@@ -40,4 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.vercel
+# local design references
+/tmp/
+/stitch_super_side_quest.zip
+*.sql

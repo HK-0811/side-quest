@@ -4,7 +4,13 @@ const SUPABASE_PUBLISHABLE_KEY_NAMES = [
   "NEXT_PUBLIC_SUPABASE_ANON_KEY",
   "ANON",
 ] as const;
-const SITE_URL_NAMES = ["NEXT_PUBLIC_SITE_URL", "SITE_URL"] as const;
+const SITE_URL_NAMES = [
+  "NEXT_PUBLIC_SITE_URL",
+  "SITE_URL",
+  "VERCEL_PROJECT_PRODUCTION_URL",
+  "VERCEL_URL",
+] as const;
+const OPENAI_API_KEY_NAMES = ["OPENAI_API_KEY"] as const;
 
 function readFirstEnv(names: readonly string[]): string | undefined {
   for (const name of names) {
@@ -42,6 +48,15 @@ export function getPublicSupabaseEnv(): PublicSupabaseEnv {
 
 export function getSiteUrl(): string {
   const siteUrl = readFirstEnv(SITE_URL_NAMES) ?? "http://localhost:3000";
+  const normalizedSiteUrl = /^https?:\/\//.test(siteUrl) ? siteUrl : `https://${siteUrl}`;
 
-  return siteUrl.replace(/\/$/, "");
+  return normalizedSiteUrl.replace(/\/$/, "");
+}
+
+export function getOpenAiApiKey(): string {
+  return requireEnv(OPENAI_API_KEY_NAMES, "OpenAI API key");
+}
+
+export function getOptionalOpenAiApiKey(): string | null {
+  return readFirstEnv(OPENAI_API_KEY_NAMES) ?? null;
 }

@@ -59,7 +59,6 @@ export function createSupabaseBrowserClient(): AppSupabaseClient {
 
 export function createSupabaseServerClient(): AppSupabaseClient {
   const { url, publishableKey } = getPublicSupabaseEnv();
-
   return createClient<Database>(url, publishableKey, getSupabaseClientOptions());
 }
 

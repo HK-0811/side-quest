@@ -12,29 +12,29 @@ function formatXp(value: number) {
 
 export function ProfileSummaryCard({ profile }: ProfileSummaryCardProps) {
   return (
-    <section className="border-4 border-black bg-[#151a3d] p-5 text-white shadow-[6px_6px_0_0_#020817]">
+    <section className="cabinet-panel p-5 text-[var(--text)]">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="grid h-20 w-20 place-items-center border-4 border-black bg-[#202a66] text-5xl shadow-[6px_6px_0_0_#000000]">
+          <div className="grid h-20 w-20 place-items-center border-[4px] border-black bg-[var(--accent-blue)] text-5xl text-white shadow-[6px_6px_0_0_#000000]">
             {profile.emoji}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
+            <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
               Rank #{profile.rank}
             </p>
-            <h1 className="mt-3 text-3xl font-black uppercase tracking-[0.12em] text-white [overflow-wrap:anywhere]">
+            <h1 className="mt-3 font-display text-3xl uppercase tracking-[0.12em] text-[var(--text)] [overflow-wrap:anywhere]">
               {profile.handle}
             </h1>
-            <p className="mt-2 text-base text-[#d0d9ff]">{profile.title}</p>
+            <p className="mt-2 text-[1rem] leading-7 text-[var(--text-muted)]">{profile.title}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <span className="border-2 border-[#ffd84d] bg-[#43340d] px-3 py-2 text-xs font-black uppercase tracking-[0.14em] text-[#fff5c2]">
+          <span className="border-[3px] border-black bg-[var(--accent-yellow)] px-3 py-2 text-xs font-display uppercase tracking-[0.14em] text-black shadow-[3px_3px_0_0_#000]">
             {formatXp(profile.totalXp)} XP
           </span>
           <span
-            className={`border-2 px-3 py-2 text-xs font-black uppercase tracking-[0.14em] ${categoryMeta[profile.favoriteCategory].className}`}
+            className={`border-[3px] px-3 py-2 text-xs font-display uppercase tracking-[0.14em] shadow-[3px_3px_0_0_#000] ${categoryMeta[profile.favoriteCategory].className}`}
           >
             {categoryMeta[profile.favoriteCategory].emoji}{" "}
             {categoryMeta[profile.favoriteCategory].label}
@@ -42,40 +42,40 @@ export function ProfileSummaryCard({ profile }: ProfileSummaryCardProps) {
         </div>
       </div>
 
-      <p className="mt-5 max-w-3xl text-lg leading-8 text-[#ced8ff]">
+      <p className="mt-5 max-w-3xl text-[1rem] leading-7 text-[var(--text)] sm:text-[1.08rem]">
         {profile.bio}
       </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-4">
-        <div className="border-2 border-[#2c3674] bg-[#0d1230] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
-            Verified
+        <div className="cabinet-panel-soft p-4">
+          <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+            Clears
           </p>
-          <p className="mt-2 text-2xl font-black text-white">
+          <p className="mt-2 font-display text-2xl text-[var(--text)]">
             {profile.verifiedQuests}
           </p>
         </div>
-        <div className="border-2 border-[#2c3674] bg-[#0d1230] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
-            Pending
+        <div className="cabinet-panel-soft p-4">
+          <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+            Under Review
           </p>
-          <p className="mt-2 text-2xl font-black text-white">
+          <p className="mt-2 font-display text-2xl text-[var(--text)]">
             {profile.pendingQuests}
           </p>
         </div>
-        <div className="border-2 border-[#2c3674] bg-[#0d1230] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
+        <div className="cabinet-panel-soft p-4">
+          <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
             Streak
           </p>
-          <p className="mt-2 text-2xl font-black text-white">
+          <p className="mt-2 font-display text-2xl text-[var(--text)]">
             {profile.streakDays} days
           </p>
         </div>
-        <div className="border-2 border-[#2c3674] bg-[#0d1230] p-4">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
-            Legit Rate
+        <div className="cabinet-panel-soft p-4">
+          <p className="font-display text-[0.56rem] uppercase tracking-[0.24em] text-[var(--accent-red-dark)]">
+            Crowd Love
           </p>
-          <p className="mt-2 text-2xl font-black text-[#44ff8b]">
+          <p className="mt-2 font-display text-2xl text-[var(--accent-red)]">
             {profile.legitRate}%
           </p>
         </div>

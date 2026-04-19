@@ -4,7 +4,13 @@ import { Trash2 } from "lucide-react";
 
 import type { SavedQuest } from "@/hooks/useSavedQuests";
 
-import { bodyFont, categoryMeta, difficultyMeta, displayFont, pixelPanelClass } from "./questMeta";
+import {
+  bodyFont,
+  categoryMeta,
+  difficultyMeta,
+  displayFont,
+  pixelPanelClass,
+} from "./questMeta";
 
 export function SavedQuestRail({
   savedQuests,
@@ -18,27 +24,36 @@ export function SavedQuestRail({
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p
-            className="text-[10px] uppercase tracking-[0.3em] text-[#8A92C4]"
+            className="text-[10px] uppercase tracking-[0.3em] text-[var(--accent-red-dark)]"
             style={{ fontFamily: displayFont }}
           >
-            Local Cache
+            Locker
           </p>
-          <h2 className="mt-2 text-lg text-white" style={{ fontFamily: displayFont }}>
-            Saved quests
+          <h2 className="mt-2 text-lg text-[var(--text)]" style={{ fontFamily: displayFont }}>
+            Saved cards
           </h2>
         </div>
-        <p className="text-[1.1rem] leading-[0.95] text-[#D6DBFF] sm:text-[1.45rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-          Stored in this browser only.
+        <p
+          className="text-[1rem] leading-7 text-[var(--text-muted)] sm:text-[1.08rem]"
+          style={{ fontFamily: bodyFont }}
+        >
+          Your favorite rerolls, ready on demand.
         </p>
       </div>
 
       {savedQuests.length === 0 ? (
-        <div className="border-4 border-dashed border-[#2D3675] bg-[#0C1330] p-4">
-          <p className="text-[10px] uppercase tracking-[0.3em] text-[#8A92C4]" style={{ fontFamily: displayFont }}>
-            Empty Slot
+        <div className="border-[4px] border-dashed border-black bg-[var(--surface-2)] p-4">
+          <p
+            className="text-[10px] uppercase tracking-[0.3em] text-[var(--accent-red-dark)]"
+            style={{ fontFamily: displayFont }}
+          >
+            Empty Locker
           </p>
-          <p className="mt-3 text-[1.15rem] leading-[0.95] text-[#D6DBFF] sm:text-[1.5rem] sm:leading-none" style={{ fontFamily: bodyFont }}>
-            Save a quest to keep it around while you reroll the generator.
+          <p
+            className="mt-3 text-[1rem] leading-7 text-[var(--text-muted)] sm:text-[1.08rem]"
+            style={{ fontFamily: bodyFont }}
+          >
+            Save the first card that makes you grin. This drawer should feel slightly dangerous.
           </p>
         </div>
       ) : (
@@ -48,27 +63,33 @@ export function SavedQuestRail({
             const categoryStyle = categoryMeta[quest.category];
 
             return (
-              <article key={quest.id} className="border-4 border-[#2D3675] bg-[#0C1330] p-4">
+              <article key={quest.id} className="border-[4px] border-black bg-[var(--surface-2)] p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap gap-2">
                       <span
-                        className={`inline-flex border-2 px-2 py-1 text-[10px] uppercase tracking-[0.2em] ${difficultyStyle.badgeClass}`}
+                        className={`inline-flex border-[3px] px-2 py-1 text-[10px] uppercase tracking-[0.2em] shadow-[3px_3px_0_0_#000] ${difficultyStyle.badgeClass}`}
                         style={{ fontFamily: displayFont }}
                       >
                         {difficultyStyle.label}
                       </span>
                       <span
-                        className={`inline-flex border-2 px-2 py-1 text-[10px] uppercase tracking-[0.2em] ${categoryStyle.badgeClass}`}
+                        className={`inline-flex border-[3px] px-2 py-1 text-[10px] uppercase tracking-[0.2em] shadow-[3px_3px_0_0_#000] ${categoryStyle.badgeClass}`}
                         style={{ fontFamily: displayFont }}
                       >
                         {categoryStyle.label}
                       </span>
                     </div>
-                    <h3 className="mt-3 truncate text-base text-white" style={{ fontFamily: displayFont }}>
+                    <h3
+                      className="mt-3 truncate text-base text-[var(--text)]"
+                      style={{ fontFamily: displayFont }}
+                    >
                       {quest.title}
                     </h3>
-                    <p className="mt-3 line-clamp-2 text-[1.3rem] leading-none text-[#D6DBFF]" style={{ fontFamily: bodyFont }}>
+                    <p
+                      className="mt-3 line-clamp-2 text-[1rem] leading-7 text-[var(--text-muted)]"
+                      style={{ fontFamily: bodyFont }}
+                    >
                       {quest.description}
                     </p>
                   </div>
@@ -76,7 +97,7 @@ export function SavedQuestRail({
                   <button
                     type="button"
                     onClick={() => onRemove(quest.id)}
-                    className="grid h-12 w-12 shrink-0 place-items-center border-4 border-[#FF5A7A] bg-[#3C1322] text-[#FFB5C5] transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_#050816]"
+                    className="grid h-12 w-12 shrink-0 place-items-center border-[4px] border-black bg-[var(--accent-red)] text-white transition hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_#000]"
                     aria-label={`Remove ${quest.title}`}
                     title={`Remove ${quest.title}`}
                   >

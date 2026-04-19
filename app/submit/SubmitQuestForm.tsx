@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { ApiClientError, apiPost } from "@/lib/api";
-import { getStoredIdentity } from "@/lib/identity";
+import { clearStoredIdentity, getStoredIdentity } from "@/lib/identity";
 
 import {
   categoryMeta,
@@ -24,8 +24,12 @@ type DraftQuest = {
 
 type DraftErrors = Partial<Record<keyof DraftQuest, string>>;
 
-type SubmittedQuest = DraftQuest & {
-  id: string;
+type SubmittedQuest = Pick<
+  DraftQuest,
+  "title" | "difficulty" | "category" | "xpReward"
+> & {
+  status: "approved" | "pending" | "rejected";
+  note: string | null;
 };
 
 const categoryOptions: FeedCategory[] = [
@@ -55,12 +59,6 @@ const initialForm: DraftQuest = {
   proofRequired: "",
 };
 
-function sleep(milliseconds: number) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, milliseconds);
-  });
-}
-
 function clampXp(value: number, difficulty: QuestDifficulty) {
   const range = difficultyRanges[difficulty];
   return Math.max(range.min, Math.min(range.max, value));
@@ -71,11 +69,11 @@ function validateDraft(form: DraftQuest): DraftErrors {
   const range = difficultyRanges[form.difficulty];
 
   if (form.title.trim().length < 5) {
-    errors.title = "Give it a better title. Five characters minimum.";
+    errors.title = "Give the quest a stronger title.";
   }
 
   if (form.description.trim().length < 20) {
-    errors.description = "Describe the challenge clearly so strangers can run it.";
+    errors.description = "Describe the action clearly so a stranger can play it.";
   }
 
   if (form.xpReward < range.min || form.xpReward > range.max) {
@@ -83,22 +81,28 @@ function validateDraft(form: DraftQuest): DraftErrors {
   }
 
   if (form.rules.trim().length < 10) {
-    errors.rules = "Add at least one real rule to stop low-effort cheese.";
+    errors.rules = "Add at least one real rule.";
   }
 
   if (form.proofRequired.trim().length < 10) {
-    errors.proofRequired = "Tell players what counts as believable proof.";
+    errors.proofRequired = "Say what the photo proof needs to show.";
   }
 
   return errors;
 }
 
+function labelClassName() {
+  return "text-xs font-display uppercase tracking-[0.24em] text-[var(--accent-red-dark)]";
+}
+
+function inactiveChoiceClassName() {
+  return "border-[3px] border-black bg-[var(--surface-2)] text-[var(--text)]";
+}
+
 export function SubmitQuestForm() {
   const [form, setForm] = useState<DraftQuest>(initialForm);
   const [errors, setErrors] = useState<DraftErrors>({});
-  const [submittedQuest, setSubmittedQuest] = useState<SubmittedQuest | null>(
-    null,
-  );
+  const [submittedQuest, setSubmittedQuest] = useState<SubmittedQuest | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -146,13 +150,18 @@ export function SubmitQuestForm() {
       const identity = getStoredIdentity();
 
       if (!identity) {
-        setFeedback("Pick a handle first. The submit route needs your local player tag.");
+        setFeedback("Create a player tag first so your quest has an owner.");
         return;
       }
 
       try {
-        const response = await apiPost<{
-          quest: { id: string };
+        const { quest } = await apiPost<{
+          quest: {
+            id: string;
+            status: "approved" | "pending" | "rejected";
+            intake_verdict: "approved" | "review" | "rejected" | "unchecked";
+            intake_reason: string | null;
+          };
         }>("/api/quests", {
           title: form.title,
           description: form.description,
@@ -164,60 +173,60 @@ export function SubmitQuestForm() {
         });
 
         setSubmittedQuest({
-          ...form,
-          id: response.quest.id,
+          title: form.title,
+          difficulty: form.difficulty,
+          category: form.category,
+          xpReward: form.xpReward,
+          status: quest.status,
+          note: quest.intake_reason,
         });
-        setFeedback("Quest submitted to the pending pool.");
+
+        if (quest.status === "approved") {
+          setFeedback("Quest submitted and added to the live pool.");
+        } else if (quest.status === "pending") {
+          setFeedback("Quest submitted and queued for the pool.");
+        } else {
+          setFeedback("Quest saved, but it needs a tighter description before it can go live.");
+        }
       } catch (error) {
-        if (
-          error instanceof ApiClientError &&
-          (error.code === "UNKNOWN_USER" || error.code === "USER_REQUIRED" || error.status >= 500)
-        ) {
-          await sleep(300);
-          setSubmittedQuest({
-            ...form,
-            id: `pending_${form.title.toLowerCase().replace(/\s+/g, "_")}`,
-          });
-          setFeedback("Backend preview mode: quest saved locally, but the Supabase schema still needs to be applied.");
+        if (error instanceof ApiClientError) {
+          if (error.code === "UNKNOWN_USER" || error.code === "USER_REQUIRED") {
+            clearStoredIdentity();
+            setFeedback("Your player tag expired from an older build. Pick a fresh tag and submit again.");
+            return;
+          }
+
+          setFeedback(error.message);
           return;
         }
 
-        setFeedback(error instanceof Error ? error.message : "Quest submission failed.");
+        setFeedback("The quest could not be submitted. Try again.");
       }
     });
   }
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-      <form
-        onSubmit={handleSubmit}
-        className="border-4 border-black bg-[#151a3d] p-5 text-white shadow-[6px_6px_0_0_#020817]"
-      >
+      <form onSubmit={handleSubmit} className="cabinet-panel p-5 text-[var(--text)]">
         <div className="grid gap-5">
           <div className="grid gap-2">
-            <label
-              htmlFor="quest-title"
-              className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
-            >
+            <label htmlFor="quest-title" className={labelClassName()}>
               Quest Title
             </label>
             <input
               id="quest-title"
               value={form.title}
               onChange={(event) => updateField("title", event.target.value)}
-              placeholder="Make a map from your mood"
-              className="border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-base text-white outline-none placeholder:text-[#7384c9] focus:border-[#00f5d4]"
+              placeholder="Pick up three bottles from your street"
+              className="pixel-input"
             />
             {errors.title ? (
-              <p className="text-sm text-[#ff9bad]">{errors.title}</p>
+              <p className="text-sm text-[var(--accent-red-dark)]">{errors.title}</p>
             ) : null}
           </div>
 
           <div className="grid gap-2">
-            <label
-              htmlFor="quest-description"
-              className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
-            >
+            <label htmlFor="quest-description" className={labelClassName()}>
               Description
             </label>
             <textarea
@@ -225,29 +234,27 @@ export function SubmitQuestForm() {
               value={form.description}
               onChange={(event) => updateField("description", event.target.value)}
               rows={4}
-              placeholder="Tell the player what to do and where the fun tension comes from."
-              className="border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-base text-white outline-none placeholder:text-[#7384c9] focus:border-[#00f5d4]"
+              placeholder="Tell the player exactly what to do in one clean pass."
+              className="pixel-input min-h-32 resize-y"
             />
             {errors.description ? (
-              <p className="text-sm text-[#ff9bad]">{errors.description}</p>
+              <p className="text-sm text-[var(--accent-red-dark)]">{errors.description}</p>
             ) : null}
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
             <div className="grid gap-2">
-              <span className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
-                Difficulty
-              </span>
+              <span className={labelClassName()}>Difficulty</span>
               <div className="grid gap-3">
                 {(["easy", "medium", "hard"] as const).map((difficulty) => (
                   <button
                     key={difficulty}
                     type="button"
                     onClick={() => handleDifficultyChange(difficulty)}
-                    className={`border-2 px-4 py-3 text-left text-sm font-black uppercase tracking-[0.16em] ${
+                    className={`border-[3px] px-4 py-3 text-left font-display text-sm uppercase tracking-[0.16em] shadow-[4px_4px_0_0_#000] ${
                       form.difficulty === difficulty
                         ? difficultyMeta[difficulty].className
-                        : "border-[#34418b] bg-[#1b2150] text-[#d3dbff]"
+                        : inactiveChoiceClassName()
                     }`}
                   >
                     {difficultyMeta[difficulty].label}
@@ -257,19 +264,17 @@ export function SubmitQuestForm() {
             </div>
 
             <div className="grid gap-2">
-              <span className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]">
-                Category
-              </span>
+              <span className={labelClassName()}>Category</span>
               <div className="grid gap-3">
                 {categoryOptions.map((category) => (
                   <button
                     key={category}
                     type="button"
                     onClick={() => updateField("category", category)}
-                    className={`border-2 px-4 py-3 text-left text-sm font-black uppercase tracking-[0.16em] ${
+                    className={`border-[3px] px-4 py-3 text-left font-display text-sm uppercase tracking-[0.16em] shadow-[4px_4px_0_0_#000] ${
                       form.category === category
                         ? categoryMeta[category].className
-                        : "border-[#34418b] bg-[#1b2150] text-[#d3dbff]"
+                        : inactiveChoiceClassName()
                     }`}
                   >
                     <span className="mr-2">{categoryMeta[category].emoji}</span>
@@ -281,10 +286,7 @@ export function SubmitQuestForm() {
           </div>
 
           <div className="grid gap-2">
-            <label
-              htmlFor="quest-xp"
-              className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
-            >
+            <label htmlFor="quest-xp" className={labelClassName()}>
               XP Reward
             </label>
             <input
@@ -293,25 +295,20 @@ export function SubmitQuestForm() {
               min={currentRange.min}
               max={currentRange.max}
               value={form.xpReward}
-              onChange={(event) =>
-                updateField("xpReward", Number(event.target.value))
-              }
-              className="border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-base text-white outline-none focus:border-[#00f5d4]"
+              onChange={(event) => updateField("xpReward", Number(event.target.value))}
+              className="pixel-input"
             />
-            <p className="text-sm text-[#b6c2ff]">
-              Allowed range: {currentRange.min} to {currentRange.max} XP. Current
-              sweet spot: {currentRange.suggested}.
+            <p className="text-sm leading-6 text-[var(--text-muted)]">
+              Allowed range: {currentRange.min} to {currentRange.max} XP. Suggested:{" "}
+              {currentRange.suggested}.
             </p>
             {errors.xpReward ? (
-              <p className="text-sm text-[#ff9bad]">{errors.xpReward}</p>
+              <p className="text-sm text-[var(--accent-red-dark)]">{errors.xpReward}</p>
             ) : null}
           </div>
 
           <div className="grid gap-2">
-            <label
-              htmlFor="quest-rules"
-              className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
-            >
+            <label htmlFor="quest-rules" className={labelClassName()}>
               Rules
             </label>
             <textarea
@@ -319,117 +316,122 @@ export function SubmitQuestForm() {
               value={form.rules}
               onChange={(event) => updateField("rules", event.target.value)}
               rows={3}
-              placeholder="No editing after the timer starts. Must happen in public. One attempt only."
-              className="border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-base text-white outline-none placeholder:text-[#7384c9] focus:border-[#00f5d4]"
+              placeholder="Example: one take only, no edits, done in daylight."
+              className="pixel-input min-h-28 resize-y"
             />
             {errors.rules ? (
-              <p className="text-sm text-[#ff9bad]">{errors.rules}</p>
+              <p className="text-sm text-[var(--accent-red-dark)]">{errors.rules}</p>
             ) : null}
           </div>
 
           <div className="grid gap-2">
-            <label
-              htmlFor="quest-proof"
-              className="text-xs font-black uppercase tracking-[0.24em] text-[#8ea3ff]"
-            >
+            <label htmlFor="quest-proof" className={labelClassName()}>
               Proof Required
             </label>
             <textarea
               id="quest-proof"
               value={form.proofRequired}
-              onChange={(event) =>
-                updateField("proofRequired", event.target.value)
-              }
+              onChange={(event) => updateField("proofRequired", event.target.value)}
               rows={3}
-              placeholder="Photo of the final result plus one environmental clue that shows where it happened."
-              className="border-2 border-[#34418b] bg-[#0d1230] px-4 py-3 text-base text-white outline-none placeholder:text-[#7384c9] focus:border-[#00f5d4]"
+              placeholder="Example: show the final result and one clue proving where it happened."
+              className="pixel-input min-h-28 resize-y"
             />
             {errors.proofRequired ? (
-              <p className="text-sm text-[#ff9bad]">{errors.proofRequired}</p>
+              <p className="text-sm text-[var(--accent-red-dark)]">{errors.proofRequired}</p>
             ) : null}
           </div>
 
           <button
             type="submit"
             disabled={isPending}
-            className="border-2 border-[#ffd84d] bg-[#4b3a0e] px-4 py-4 text-sm font-black uppercase tracking-[0.18em] text-[#fff4c2] shadow-[4px_4px_0_0_#000000] disabled:cursor-not-allowed disabled:opacity-70"
+            className="btn-3d btn-primary px-4 py-4 font-display text-sm uppercase tracking-[0.18em] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {isPending ? "Queueing Quest..." : "Submit To Pending Pool"}
+            {isPending ? "Submitting Quest..." : "Submit Quest"}
           </button>
         </div>
       </form>
 
       <div className="grid gap-6">
-        <section className="border-4 border-black bg-[#151a3d] p-5 text-white shadow-[6px_6px_0_0_#020817]">
-          <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
+        <section className="cabinet-panel p-5 text-[var(--text)]">
+          <p className="text-xs font-display uppercase tracking-[0.28em] text-[var(--accent-red-dark)]">
             Live Preview
           </p>
-          <h2 className="mt-4 text-2xl font-black uppercase tracking-[0.1em] text-white">
+          <h2 className="mt-4 font-display text-2xl uppercase tracking-[0.08em]">
             {form.title || "Untitled Side Quest"}
           </h2>
-          <p className="mt-3 text-base leading-7 text-[#d0d9ff]">
-            {form.description ||
-              "Your challenge preview updates here as you write it."}
+          <p className="mt-3 text-base leading-7 text-[var(--text-muted)]">
+            {form.description || "Your quest card preview appears here while you write it."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <span
-              className={`border-2 px-3 py-1 text-xs font-black uppercase tracking-[0.14em] ${difficultyMeta[form.difficulty].className}`}
+              className={`border-[3px] px-3 py-1 text-xs font-display uppercase tracking-[0.14em] shadow-[3px_3px_0_0_#000] ${difficultyMeta[form.difficulty].className}`}
             >
               {difficultyMeta[form.difficulty].label}
             </span>
             <span
-              className={`border-2 px-3 py-1 text-xs font-black uppercase tracking-[0.14em] ${categoryMeta[form.category].className}`}
+              className={`border-[3px] px-3 py-1 text-xs font-display uppercase tracking-[0.14em] shadow-[3px_3px_0_0_#000] ${categoryMeta[form.category].className}`}
             >
               {categoryMeta[form.category].emoji} {categoryMeta[form.category].label}
             </span>
-            <span className="border-2 border-[#ffd84d] bg-[#43340d] px-3 py-1 text-xs font-black uppercase tracking-[0.14em] text-[#fff5c2]">
+            <span className="border-[3px] border-black bg-[var(--accent-yellow)] px-3 py-1 text-xs font-display uppercase tracking-[0.14em] text-black shadow-[3px_3px_0_0_#000]">
               {form.xpReward} XP
             </span>
           </div>
-          <div className="mt-4 space-y-3 border-2 border-[#2c3674] bg-[#0d1230] p-4 text-sm leading-7 text-[#d6deff]">
+          <div className="mt-4 space-y-3 border-[3px] border-black bg-[var(--surface-2)] p-4 text-sm leading-7 text-[var(--text)]">
             <p>
-              <span className="font-black uppercase tracking-[0.14em] text-white">
+              <span className="font-display uppercase tracking-[0.14em] text-[var(--accent-red-dark)]">
                 Rules:
               </span>{" "}
               {form.rules || "Define what the player can and cannot do."}
             </p>
             <p>
-              <span className="font-black uppercase tracking-[0.14em] text-white">
+              <span className="font-display uppercase tracking-[0.14em] text-[var(--accent-red-dark)]">
                 Proof:
               </span>{" "}
-              {form.proofRequired || "Spell out what the photo needs to show."}
+              {form.proofRequired || "Say what the final photo must include."}
             </p>
           </div>
         </section>
 
-        <section className="border-4 border-black bg-[#151a3d] p-5 text-white shadow-[6px_6px_0_0_#020817]">
-          <p className="text-xs font-black uppercase tracking-[0.28em] text-[#8ea3ff]">
-            Promotion Rule
+        <section className="cabinet-panel-soft p-5 text-[var(--text)]">
+          <p className="text-xs font-display uppercase tracking-[0.28em] text-[var(--accent-red-dark)]">
+            Good Quest Rule
           </p>
-          <p className="mt-4 text-lg leading-8 text-[#ced8ff]">
-            Pending quests need 10 community upvotes before they enter the random
-            generator pool.
+          <p className="mt-4 text-base leading-7 text-[var(--text-muted)]">
+            The best quests are small, visual, safe, and specific enough that a stranger can finish
+            them in one go and prove it with one image.
           </p>
         </section>
 
         {submittedQuest ? (
-          <section className="border-4 border-black bg-[#103723] p-5 text-[#e8fff1] shadow-[6px_6px_0_0_#020817]">
-            <p className="text-xs font-black uppercase tracking-[0.28em] text-[#9ef8ba]">
-              Queue Confirmed
+          <section
+            className={`border-[4px] border-black p-5 shadow-[6px_6px_0_0_#000] ${
+              submittedQuest.status === "approved"
+                ? "bg-[var(--accent-yellow)] text-black"
+                : submittedQuest.status === "pending"
+                  ? "bg-[var(--surface-3)] text-[var(--text)]"
+                  : "bg-[var(--accent-red)] text-white"
+            }`}
+          >
+            <p className="text-xs font-display uppercase tracking-[0.28em]">
+              Quest Saved
             </p>
-            <h3 className="mt-3 text-xl font-black uppercase tracking-[0.12em]">
+            <h3 className="mt-3 font-display text-xl uppercase tracking-[0.1em]">
               {submittedQuest.title}
             </h3>
             <p className="mt-3 text-base leading-7">
-              Your quest is staged as <strong>{submittedQuest.id}</strong>. Live
-              inserts happen when Supabase is ready; until then this form keeps a
-              preview-safe local confirmation.
+              Difficulty {difficultyMeta[submittedQuest.difficulty].label}.{" "}
+              {submittedQuest.xpReward} XP. Category {categoryMeta[submittedQuest.category].label}.
             </p>
+            {submittedQuest.note ? (
+              <p className="mt-3 text-sm leading-6">{submittedQuest.note}</p>
+            ) : null}
           </section>
         ) : null}
+
         {feedback ? (
-          <section className="border-4 border-black bg-[#25121a] p-5 text-[#ffdfe6] shadow-[6px_6px_0_0_#020817]">
-            <p className="text-xs font-black uppercase tracking-[0.28em] text-[#ff9bad]">
+          <section className="cabinet-panel-soft p-5 text-[var(--text)]">
+            <p className="text-xs font-display uppercase tracking-[0.28em] text-[var(--accent-red-dark)]">
               Status
             </p>
             <p className="mt-3 text-base leading-7">{feedback}</p>

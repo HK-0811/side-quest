@@ -1,17 +1,25 @@
 import { NextRequest } from "next/server";
 
-import { COMPLETION_FEED_SELECT, QUEST_WITH_SUBMITTER_SELECT, type RawCompletionFeedRow, type RawQuestWithSubmitter, mapCompletionFeedRow, mapQuestWithSubmitter } from "@/lib/db";
+import {
+  COMPLETION_FEED_SELECT,
+  QUEST_WITH_SUBMITTER_SELECT,
+  type RawCompletionFeedRow,
+  type RawQuestWithSubmitter,
+  mapCompletionFeedRow,
+  mapQuestWithSubmitter,
+} from "@/lib/db";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import {
   ApiRouteError,
   assertFound,
+  getRequestUserId,
   handleRouteError,
   jsonResponse,
   requireUuidRouteParam,
 } from "@/lib/server";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params?: Promise<Record<string, string | string[] | undefined>> },
 ) {
   try {
@@ -49,11 +57,36 @@ export async function GET(
 
     assertFound(quest, "QUEST_NOT_FOUND", "Quest not found.");
 
+    const requestUserId = getRequestUserId(request);
+    const completionIds = ((completionRows ?? []) as RawCompletionFeedRow[]).map((row) => row.id);
+    const userVoteMap = new Map<string, "legit" | "sus">();
+
+    if (requestUserId && completionIds.length > 0) {
+      const { data: voteRows, error: voteError } = await supabase
+        .from("completion_votes")
+        .select("completion_id, vote")
+        .eq("user_id", requestUserId)
+        .in("completion_id", completionIds);
+
+      if (voteError) {
+        throw new ApiRouteError(
+          500,
+          voteError.code ?? "COMPLETION_VOTES_LOOKUP_FAILED",
+          voteError.message,
+          voteError.details,
+        );
+      }
+
+      for (const voteRow of voteRows ?? []) {
+        userVoteMap.set(voteRow.completion_id, voteRow.vote);
+      }
+    }
+
     return jsonResponse({
       quest: mapQuestWithSubmitter(quest as RawQuestWithSubmitter),
       stats: stats ?? null,
       completions: ((completionRows ?? []) as RawCompletionFeedRow[]).map((row) =>
-        mapCompletionFeedRow(row),
+        mapCompletionFeedRow(row, userVoteMap.get(row.id) ?? null),
       ),
     });
   } catch (error) {

@@ -37,19 +37,19 @@ type FilterState = {
 };
 
 export const difficultyOptions: DifficultyOption[] = [
-  { value: "all", label: "Any", tone: "border-white/30 text-white" },
-  { value: "easy", label: "Easy", tone: "border-[#4ADE80] text-[#4ADE80]" },
-  { value: "medium", label: "Medium", tone: "border-[#FBBF24] text-[#FBBF24]" },
-  { value: "hard", label: "Hard", tone: "border-[#FF5A7A] text-[#FF5A7A]" },
+  { value: "all", label: "Any", tone: "border-black bg-[var(--surface)] text-[var(--text)]" },
+  { value: "easy", label: "Easy", tone: "border-black bg-[var(--surface-3)] text-[var(--text)]" },
+  { value: "medium", label: "Medium", tone: "border-black bg-[var(--accent-yellow)] text-black" },
+  { value: "hard", label: "Hard", tone: "border-black bg-[var(--accent-red)] text-white" },
 ];
 
 export const categoryOptions: CategoryOption[] = [
-  { value: "all", label: "Any Zone", icon: "??", tone: "border-[#8A92C4] text-[#DCE1FF]" },
-  { value: "mental", label: "Mental", icon: "??", tone: "border-[#00E7FF] text-[#B6FBFF]" },
-  { value: "creative", label: "Creative", icon: "??", tone: "border-[#FF9F1C] text-[#FFE0AE]" },
-  { value: "adventure", label: "Adventure", icon: "??", tone: "border-[#FF4FD8] text-[#FFD0F5]" },
-  { value: "social", label: "Social", icon: "??", tone: "border-[#4ADE80] text-[#D8FFE8]" },
-  { value: "physical", label: "Physical", icon: "??", tone: "border-[#FFD700] text-[#FFF3A8]" },
+  { value: "all", label: "Any Zone", icon: "??", tone: "border-black bg-[var(--surface)] text-[var(--text)]" },
+  { value: "mental", label: "Mental", icon: "??", tone: "border-black bg-[var(--accent-blue)] text-white" },
+  { value: "creative", label: "Creative", icon: "??", tone: "border-black bg-[var(--accent-yellow)] text-black" },
+  { value: "adventure", label: "Adventure", icon: "??", tone: "border-black bg-[var(--accent-red)] text-white" },
+  { value: "social", label: "Social", icon: "??", tone: "border-black bg-[var(--surface-4)] text-[var(--text)]" },
+  { value: "physical", label: "Physical", icon: "??", tone: "border-black bg-[var(--accent-yellow)] text-black" },
 ];
 
 const cycleableDifficulties: QuestDifficultyFilter[] = ["all", "easy", "medium", "hard"];
